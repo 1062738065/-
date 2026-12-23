@@ -1213,29 +1213,29 @@ function localLogin(name, password) {
   if (o) return { id: o.id, name: o.name, role: "office", officeId: o.id };
   return null;
 }
+/* b607 — الحماية ١: الدخول يُفحص في القاعدة (app_login) وترجع «تذكرة دخول».
+   كلمات المرور وأرقام PIN مشفّرة في القاعدة (bcrypt)، والمتصفح يحفظ التذكرة بس. */
+async function supabaseRpc(fn, args) {
+  const r = await supabaseRequest("rpc/" + fn, { method: "POST", body: JSON.stringify(args || {}) });
+  if (!r.ok) return { ok: false, error: r.error || "تعذر الاتصال بقاعدة البيانات" };
+  return (r.data && typeof r.data === "object") ? r.data : { ok: false, error: "رد غير متوقع من القاعدة" };
+}
+function secretIsHashed(v) { return /^\$2[abxy]\$\d\d\$/.test(String(v || "")); }
+function secretShow(v) { return secretIsHashed(v) ? "" : String(v || ""); }
+// خانة رقم سري في نماذج الإدارة: فاضية = يبقى المحفوظ، و«-» = بدون رقم
+function secretKeep(typed, old) { const t = String(typed || "").trim(); if (t === "-") return ""; return t || (secretIsHashed(old) ? old : ""); }
+function loginResultFromRpc(d) {
+  if (!d || !d.ok) return { ok: false, error: (d && d.error) || "تعذر تسجيل الدخول" };
+  const k = d.kind, id = d.id, name = d.name || "";
+  if (k === "unit") return { ok: true, token: d.token, user: { id, name, role: d.role || "unit", unitId: d.role === "admin" ? null : id } };
+  if (k === "department") return { ok: true, token: d.token, user: { id, name, role: "department", departmentId: id } };
+  if (k === "office") return { ok: true, token: d.token, user: { id, name, role: "office", officeId: id } };
+  if (k === "level") return { ok: true, token: d.token, levelId: id };
+  return { ok: false, error: "نوع حساب غير معروف" };
+}
 async function supabaseLogin(name, password) {
-  const uRes = await supabaseRequest(`units?name=eq.${encodeURIComponent(name)}&password=eq.${encodeURIComponent(password)}&select=*&limit=1`);
-  if (!uRes.ok) return { ok: false, error: uRes.error || "تعذر الاتصال بقاعدة البيانات" };
-  if (Array.isArray(uRes.data) && uRes.data.length) {
-    const m = rowToUnit(uRes.data[0]);
-    if (m.status === "disabled") return { ok: false, error: "هذا الحساب معطّل حاليًا" };
-    return { ok: true, user: { id: m.id, name: m.name, role: m.role, unitId: m.role === "admin" ? null : m.id } };
-  }
-  const dRes = await supabaseRequest(`departments?name=eq.${encodeURIComponent(name)}&password=eq.${encodeURIComponent(password)}&select=*&limit=1`);
-  if (!dRes.ok) return { ok: false, error: dRes.error || "تعذر الاتصال بقاعدة البيانات" };
-  if (Array.isArray(dRes.data) && dRes.data.length && dRes.data[0].password) {
-    const m = rowToDept(dRes.data[0]);
-    if (m.status === "disabled") return { ok: false, error: "هذا الحساب معطّل حاليًا" };
-    return { ok: true, user: { id: m.id, name: m.name, role: "department", departmentId: m.id } };
-  }
-  const oRes = await supabaseRequest(`offices?name=eq.${encodeURIComponent(name)}&password=eq.${encodeURIComponent(password)}&select=*&limit=1`);
-  if (!oRes.ok) return { ok: false, error: oRes.error || "تعذر الاتصال بقاعدة البيانات" };
-  if (Array.isArray(oRes.data) && oRes.data.length && oRes.data[0].password) {
-    const m = rowToOffice(oRes.data[0]);
-    if (m.status === "disabled") return { ok: false, error: "هذا الحساب معطّل حاليًا" };
-    return { ok: true, user: { id: m.id, name: m.name, role: "office", officeId: m.id } };
-  }
-  return { ok: false, error: "اسم الوحدة أو القسم أو المكتب أو كلمة المرور غير صحيحة" };
+  const d = await supabaseRpc("app_login", { p_name: name, p_password: password });
+  return loginResultFromRpc(d);
 }
 
 /* =============================== Storage layer ============================= */
@@ -3165,35 +3165,8 @@ async function handleLoginSubmit() {
   if (dbConnected()) {
     S.ui.loginBusy = true; render();
     const result = await supabaseLogin(username, password);
-    if (result.ok) {
-      await refreshUnitsAndDepartmentsFromDb();
-      if (result.user && (result.user.role === "department" || result.user.role === "office")) {
-        try { await refreshRolesPersonsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
-      }
-      try { await refreshReportTabsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
-      try { await refreshOrgLevelsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
-      if (result.user && result.user.role !== "admin" && result.user.unitId) {
-        // نحتاج الأشخاص قبل شاشة "كيف تريدين الدخول؟"
-        try { await refreshRolesPersonsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
-      }
-      S.ui.loginBusy = false;
-      S.ui.loginError = "";
-      sessionSaveLogin(username, password);
-      doLogin(result.user);
-      return;
-    }
+    if (result.ok) { await finishDbLogin(result); return; }
     S.ui.loginBusy = false;
-    // حساب "مستوى" من الهيكل المرن (org_levels)
-    const lvRes = await supabaseRequest(`org_levels?login_id=eq.${encodeURIComponent(username)}&password=eq.${encodeURIComponent(password)}&status=eq.active&select=*&limit=1`);
-    if (lvRes.ok && Array.isArray(lvRes.data) && lvRes.data.length) {
-      S.ui.loginBusy = true; render();
-      try { await refreshUnitsAndDepartmentsFromDb(); await refreshOrgLevelsFromDb(); await refreshRolesPersonsFromDb(); await refreshApprovalPathsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
-      S.ui.loginBusy = false; S.ui.loginError = "";
-      const lv = olFind(lvRes.data[0].id) || rowToOrgLevel(lvRes.data[0]);
-      sessionSaveLogin(username, password);
-      doLoginLevel(lv);
-      return;
-    }
     S.ui.loginError = result.error || "تعذر تسجيل الدخول";
     render();
     return;
@@ -3205,6 +3178,36 @@ async function handleLoginSubmit() {
   const lvLocal = findLevelLogin(username, password);
   if (lvLocal) { S.ui.loginError = ""; doLoginLevel(lvLocal); return; }
   S.ui.loginError = "اسم المستخدم أو كلمة السر غير صحيحة"; render();
+}
+
+// بعد ما تقبل القاعدة الدخول (أو ترجع الجلسة بعد التحديث): نحمّل البيانات وندخل
+async function finishDbLogin(result) {
+  S.ui.loginBusy = true; render();
+  S.sessionToken = result.token || "";
+  if (result.levelId) {
+    try { await refreshUnitsAndDepartmentsFromDb(); await refreshOrgLevelsFromDb(); await refreshRolesPersonsFromDb(); await refreshApprovalPathsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+    try { await refreshReportTabsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+    S.ui.loginBusy = false; S.ui.loginError = "";
+    const lv = olFind(result.levelId);
+    if (!lv) { S.sessionToken = ""; sessionClear(); S.ui.loginError = "ما لقيت هذا المستوى في الهيكل"; render(); return; }
+    sessionSaveToken(S.sessionToken);
+    doLoginLevel(lv);
+    return;
+  }
+  await refreshUnitsAndDepartmentsFromDb();
+  if (result.user && (result.user.role === "department" || result.user.role === "office")) {
+    try { await refreshRolesPersonsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+  }
+  try { await refreshReportTabsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+  try { await refreshOrgLevelsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+  if (result.user && result.user.role !== "admin" && result.user.unitId) {
+    // نحتاج الأشخاص قبل شاشة "كيف تريدين الدخول؟"
+    try { await refreshRolesPersonsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+  }
+  S.ui.loginBusy = false;
+  S.ui.loginError = "";
+  sessionSaveToken(S.sessionToken);
+  doLogin(result.user);
 }
 
 async function refreshUnitsAndDepartmentsFromDb() {
@@ -3532,7 +3535,7 @@ const SESSION_KEY = "prs:session";
 function sessionGet() { try { const v = sessionStorage.getItem(SESSION_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function sessionPut(o) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(o)); } catch (e) { /* تجاهل */ } }
 function sessionClear() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* تجاهل */ } }
-function sessionSaveLogin(u, p) { sessionPut({ u: u, p: p, sel: null }); }
+function sessionSaveToken(t) { if (t) sessionPut({ t: t, sel: null }); else sessionClear(); }
 function sessionSaveSel(sel) { const s = sessionGet(); if (s) { s.sel = sel; sessionPut(s); } }
 function sessionClickAction(action, data) {
   const b = document.createElement("button");
@@ -3542,16 +3545,19 @@ function sessionClickAction(action, data) {
 }
 async function sessionRestore() {
   const s = sessionGet();
-  if (!s || !s.u || !dbConnected() || S.currentUser) return;
+  if (!s || !dbConnected() || S.currentUser) return;
+  if (!s.t) { sessionClear(); return; } // نسخة قديمة كانت تحفظ كلمة السر — تنمسح
   S.ui.portalSkip = true; S.ui.loginBusy = true; render();
-  const uEl = document.getElementById("login-username"), pEl = document.getElementById("login-password");
-  if (!uEl || !pEl) { S.ui.loginBusy = false; sessionClear(); render(); return; }
-  uEl.value = s.u; pEl.value = s.p;
-  await handleLoginSubmit();
-  if (!S.currentUser) { sessionClear(); S.ui.loginError = ""; S.ui.portalSkip = false; render(); return; }
+  const d = await supabaseRpc("app_session", { p_token: s.t });
+  const result = loginResultFromRpc(d && d.ok ? Object.assign({}, d, { token: s.t }) : d);
+  if (!result.ok) { S.sessionToken = ""; sessionClear(); S.ui.loginBusy = false; S.ui.loginError = ""; S.ui.portalSkip = false; render(); return; }
   const sel = s.sel;
+  await finishDbLogin(result);
+  if (!S.currentUser) { sessionClear(); S.ui.loginError = ""; S.ui.portalSkip = false; render(); return; }
+  if (sel) sessionSaveSel(sel);
   if (S.view === "unit-role-select" && sel) {
-    if (sel.personId) { const p = personsList().find((x) => x.id === sel.personId); if (p) enterUnitAsPerson(p); }
+    // الشخص يرجع بس لو القاعدة سجّلته في هذي الجلسة (بعد الرمز)
+    if (sel.personId) { const p = personsList().find((x) => x.id === sel.personId); if (p && d.person_id === p.id) enterUnitAsPerson(p); }
     else if (sel.roleId) sessionClickAction("choose-base-role", { role: sel.roleId });
     else if (S.pendingEntityLogin) sessionClickAction("choose-entity-account", {});
   }
@@ -3647,6 +3653,8 @@ function doLogin(user) {
 }
 
 function doLogout() {
+  if (S.sessionToken && dbConnected()) { supabaseRpc("app_logout", { p_token: S.sessionToken }).catch(() => {}); }
+  S.sessionToken = "";
   sessionClear();
   S.levelScope = null;
   S.entryLink = parseEntryParam(); S.ui.portalType = ""; S.ui.portalSkip = false; S.ui.portalFromType = "";
@@ -8058,7 +8066,7 @@ function olFormHtml() {
     </div>` : card === "mgr" ? `<div style="background:#f3f0fa;border-radius:14px;padding:12px;margin-bottom:12px;">
       <div class="row-flex">
         <div class="field"><label class="field-label" for="ol-f-login">اسم المستخدم</label><input class="input" id="ol-f-login" value="${esc(f.loginId || "")}" autocomplete="off" /></div>
-        <div class="field"><label class="field-label" for="ol-f-pass">كلمة السر</label><input class="input" id="ol-f-pass" value="${esc(f.password || "")}" autocomplete="off" /></div>
+        <div class="field"><label class="field-label" for="ol-f-pass">كلمة السر</label><input class="input" id="ol-f-pass" value="${esc(f.password || "")}" placeholder="${f.mode === "edit" && secretIsHashed((olFind(f.id) || {}).password) ? "محفوظ — فاضي ما يتغيّر" : ""}" autocomplete="off" /></div>
       </div>
       <div class="field" style="margin-bottom:0;"><label class="field-label" for="ol-f-role">الصلاحيات</label>
       <select class="input" id="ol-f-role" data-action="ol-form-refresh">
@@ -8668,7 +8676,7 @@ function handleOrgLevelsAction(action, ds) {
       break;
     }
     case "ol-start-add": ui.form = { mode: "add", name: "", type: "", parentId: ds.parent || "", linkKind: "", linkId: "", loginId: "", password: "", roleId: "" }; ui.formError = ""; ui.confirmDelete = null; break;
-    case "ol-start-edit": { const l = olFind(ds.id); if (!l) break; const custom = !!(l.type && !levelTypesList().includes(l.type)); ui.form = { mode: "edit", id: l.id, name: l.name, type: custom ? "" : l.type, typeNewMode: custom, typeNew: custom ? l.type : "", parentId: l.parentId, linkKind: l.linkKind, linkId: l.linkId, loginId: l.loginId, password: l.password, roleId: l.roleId || "" }; ui.formError = ""; break; }
+    case "ol-start-edit": { const l = olFind(ds.id); if (!l) break; const custom = !!(l.type && !levelTypesList().includes(l.type)); ui.form = { mode: "edit", id: l.id, name: l.name, type: custom ? "" : l.type, typeNewMode: custom, typeNew: custom ? l.type : "", parentId: l.parentId, linkKind: l.linkKind, linkId: l.linkId, loginId: l.loginId, password: secretShow(l.password), roleId: l.roleId || "" }; ui.formError = ""; break; }
     case "ol-cancel-form": ui.form = null; ui.formError = ""; break;
     case "ol-form-card": { olReadForm(); const f = ui.form; if (!f) break; f.card = ds.card; if (ds.card !== "acc") { f.linkKind = ""; f.linkId = ""; } olAutoType(f); ui.formError = ""; break; }
     case "ol-save": {
@@ -8679,7 +8687,8 @@ function handleOrgLevelsAction(action, ds) {
       const card = olFormCard(f);
       if (card !== "acc") { f.linkKind = ""; f.linkId = ""; }
       if (card !== "mgr") { f.loginId = ""; f.password = ""; f.roleId = ""; }
-      const loginId = String(f.loginId || "").trim(), password = String(f.password || "").trim();
+      const olOld = f.mode === "edit" ? (olFind(f.id) || {}) : {};
+      const loginId = String(f.loginId || "").trim(), password = (f.mode === "edit" && olOld.loginId) ? secretKeep(f.password, olOld.password) : String(f.password || "").trim();
       if (!name) { ui.formError = "اكتبي اسم المستوى."; break; }
       if (card === "acc" && !f.linkKind) { ui.formError = "اختاري حسابه من القائمة، أو «أنشئ حساب جديد»."; break; }
       if (card === "mgr" && !loginId) { ui.formError = "اكتبي اسم المستخدم وكلمة السر لدخولها."; break; }
@@ -16131,7 +16140,7 @@ function structSimplePeopleHtml(type, e, key) {
       return perm + `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
         <input class="input" id="sp-ename-${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:120px;" />
         <select class="input" id="sp-erole-${esc(p.id)}" style="width:150px;"><option value="">— الدور —</option>${roles.map((r) => `<option value="${esc(r.id)}" ${p.roleId === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>
-        <input class="input" id="sp-epin-${esc(p.id)}" inputmode="numeric" placeholder="رمز (اختياري)" value="${esc(p.pin)}" style="width:120px;" />
+        <input class="input" id="sp-epin-${esc(p.id)}" inputmode="numeric" placeholder="${secretIsHashed(p.pin) ? "محفوظ — فاضي ما يتغيّر، - بدون رمز" : "رمز (اختياري)"}" value="${esc(secretShow(p.pin))}" style="width:120px;" />
         ${pillBtn("حفظ", { action: "struct-person-save", data: { id: p.id } })}${pillBtn("إلغاء", { variant: "ghost", action: "person-cancel" })}</div>`;
     }
     return perm + `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;margin-bottom:6px;background:${GRAY_BG};border:1px solid ${BORDER};border-radius:14px;opacity:${on ? 1 : 0.6};">
@@ -16655,14 +16664,14 @@ function bacSt() { return S.ui.bac || (S.ui.bac = { open: false, d: {}, sel: {},
 function bacEntityOf(k, id) { if (k === "dept") return (S.departments || []).find((x) => x.id === id) || null; if (k === "office") return (S.offices || []).find((x) => x.id === id) || null; return (S.units || []).find((x) => x.id === id) || null; }
 function bacAccOfEntity(k, e) {
   if (!e || e.role === "admin") return null;
-  return { k, id: e.id, uname: e.name || "", pin: e.password || "", role: e.baseRoleId || "", on: e.status !== "disabled" };
+  return { k, id: e.id, uname: e.name || "", pin: secretShow(e.password), role: e.baseRoleId || "", on: e.status !== "disabled" };
 }
 function bacRows() {
   const out = [];
   const walk = (pid, depth) => olChildren(pid).forEach((l) => {
     let acc = null, kind = "للتنظيم فقط", admin = false;
     if (l.linkKind && l.linkId) { const e = bacEntityOf(l.linkKind, l.linkId); if (e && e.role === "admin") admin = true; acc = bacAccOfEntity(l.linkKind, e); if (acc) kind = olEntityTypeLabel(l.linkKind, l.linkId); }
-    else if (l.loginId) { acc = { k: "lvl", id: l.id, uname: l.loginId, pin: l.password || "", role: l.roleId || "", on: l.status !== "disabled" }; kind = "مسؤولة (دخول خاص)"; }
+    else if (l.loginId) { acc = { k: "lvl", id: l.id, uname: l.loginId, pin: secretShow(l.password), role: l.roleId || "", on: l.status !== "disabled" }; kind = "مسؤولة (دخول خاص)"; }
     if (!admin) out.push({ key: "lv:" + l.id, level: l, depth, acc, kind, o: { title: l.name || "", type: l.type || "", parentId: l.parentId || "", uname: acc ? acc.uname : "", pin: acc ? acc.pin : "", role: acc ? acc.role : "", on: acc ? acc.on : true } });
     walk(l.id, depth + 1);
   });
@@ -16698,7 +16707,7 @@ function bacEntryHtml() {
       <td>${r.level ? `<select class="bac-in" data-bac-k="${k}" data-bac-f="type" style="${dif("type")}"><option value="">—</option>${typeOpts}</select>` : E(r.kind)}</td>
       <td>${r.level ? `<select class="bac-in" data-bac-k="${k}" data-bac-f="parentId" style="${dif("parentId")}">${olParentOptionsHtml(c.parentId, r.level.id, true)}</select>` : none}</td>
       ${a ? `<td><input class="bac-in" data-bac-k="${k}" data-bac-f="uname" value="${E(c.uname)}" style="${dif("uname")}"></td>
-      <td><div class="bac-pin"><input class="bac-in" data-bac-k="${k}" data-bac-f="pin" type="${st.show[r.key] ? "text" : "password"}" value="${E(c.pin)}" autocomplete="off" style="${dif("pin")}"><button type="button" class="bac-eye" data-action="bac-eye" data-k="${k}" title="إظهار">👁</button></div></td>
+      <td><div class="bac-pin"><input class="bac-in" data-bac-k="${k}" data-bac-f="pin" type="${st.show[r.key] ? "text" : "password"}" value="${E(c.pin)}" placeholder="${r.o.pin ? "" : "محفوظ — اكتبي للتغيير"}" autocomplete="off" style="${dif("pin")}"><button type="button" class="bac-eye" data-action="bac-eye" data-k="${k}" title="إظهار">👁</button></div></td>
       <td><select class="bac-in" data-bac-k="${k}" data-bac-f="role" style="${dif("role")}">${roleOpts}</select></td>
       <td style="text-align:center"><label class="bac-sw"><input type="checkbox" data-bac-k="${k}" data-bac-f="on" ${c.on ? "checked" : ""}><span></span></label></td>` : `<td colspan="4"><span class="bac-orgtag">للتنظيم فقط — بدون حساب دخول</span></td>`}</tr>`;
   }).join("");
@@ -16970,23 +16979,10 @@ function cpwHtml() {
     </div></div>`;
 }
 async function cpwApply(name, oldPw, newPw) {
-  const enc = encodeURIComponent;
   if (dbConnected()) {
-    const req = typeof dbRequest === "function" ? dbRequest : supabaseRequest;
-    const tries = [["units", `units?name=eq.${enc(name)}&password=eq.${enc(oldPw)}&select=*&limit=1`], ["departments", `departments?name=eq.${enc(name)}&password=eq.${enc(oldPw)}&select=*&limit=1`], ["offices", `offices?name=eq.${enc(name)}&password=eq.${enc(oldPw)}&select=*&limit=1`], ["org_levels", `org_levels?login_id=eq.${enc(name)}&password=eq.${enc(oldPw)}&select=*&limit=1`]];
-    for (const [t, q] of tries) {
-      const r = await req(q);
-      if (!r.ok) return { ok: false, error: r.error || "تعذر الاتصال بقاعدة البيانات" };
-      const row = Array.isArray(r.data) && r.data[0];
-      if (!row || !row.password) continue;
-      if (row.status === "disabled") return { ok: false, error: "هذا الحساب معطّل حاليًا" };
-      const w = await req(t, { method: "POST", prefer: "return=minimal,resolution=merge-duplicates", body: JSON.stringify([{ ...row, password: newPw }]) });
-      if (!w.ok) return { ok: false, error: w.error || "تعذر الحفظ في القاعدة" };
-      const v = await req(`${t}?id=eq.${enc(row.id)}&select=*&limit=1`);
-      if (!(v.ok && Array.isArray(v.data) && v.data[0] && String(v.data[0].password) === newPw)) return { ok: false, error: "أُرسل الرقم لكن ما انقرأ من القاعدة مطابق — جربي مرة ثانية" };
-      return { ok: true };
-    }
-    return { ok: false, error: "اسم المستخدم أو الرقم السري الحالي غير صحيح" };
+    const d = await supabaseRpc("app_change_password", { p_name: name, p_old: oldPw, p_new: newPw });
+    if (d && d.ok) { try { await refreshUnitsAndDepartmentsFromDb(); await refreshOrgLevelsFromDb(); } catch (e) { /* تجاهل */ } return { ok: true }; }
+    return { ok: false, error: (d && d.error) || "تعذر الحفظ" };
   }
   const lists = [["unit", dataStore.getUnits()], ["dept", dataStore.getDepartments ? dataStore.getDepartments() : (S.departments || [])], ["office", dataStore.getOffices ? dataStore.getOffices() : (S.offices || [])]];
   for (const [k, arr] of lists) { const e = (arr || []).find((x) => x.name === name && x.password && x.password === oldPw); if (e) { if (e.status === "disabled") return { ok: false, error: "هذا الحساب معطّل حاليًا" }; if (k === "unit") { S.units = (arr || []).map((x) => x.id === e.id ? { ...x, password: newPw } : x); dataStore.saveUnits(S.units); } else if (k === "dept") { S.departments = arr.map((x) => x.id === e.id ? { ...x, password: newPw } : x); dataStore.saveDepartments(S.departments); } else { S.offices = arr.map((x) => x.id === e.id ? { ...x, password: newPw } : x); dataStore.saveOffices(S.offices); } return { ok: true }; } }
@@ -17083,7 +17079,7 @@ function renderRolesManage() {
   const roleForm = (ui.roleShowAdd || editRole) ? `<div class="card" style="background:${GRAY_BG};margin-bottom:12px;">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
         <input class="input" id="role-name" placeholder="اسم الدور (مثال: رئيسة الوحدة)" value="${esc(editRole ? editRole.name : "")}" />
-        <input class="input" id="role-pin" inputmode="numeric" placeholder="رمز PIN (اختياري)" value="${esc(editRole ? editRole.pin : "")}" />
+        <input class="input" id="role-pin" inputmode="numeric" placeholder="${editRole && secretIsHashed(editRole.pin) ? "محفوظ — فاضي ما يتغيّر، - بدون رمز" : "رمز PIN (اختياري)"}" value="${esc(editRole ? secretShow(editRole.pin) : "")}" />
         <input class="input" id="role-desc" placeholder="وصف (اختياري)" value="${esc(editRole ? editRole.description : "")}" />
       </div>
       ${ui.roleError ? `<div style="color:${DANGER};font-size:11.5px;font-weight:700;margin-top:8px;">${esc(ui.roleError)}</div>` : ""}
@@ -17103,7 +17099,7 @@ function renderRolesManage() {
         <input class="input" id="person-name" placeholder="اسم الشخص" value="${esc(editPerson ? editPerson.name : "")}" />
         <select class="input" id="person-owner"><option value="">— الجهة (وحدة/مركز) —</option>${[["وحدات", realUnits.filter((u) => u.role !== "center")], ["مراكز", realUnits.filter((u) => u.role === "center")]].filter((g) => g[1].length).map((g) => `<optgroup label="${g[0]}">${g[1].map((u) => `<option value="${esc(u.id)}" ${editPerson && editPerson.ownerId === u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</optgroup>`).join("")}</select>
         <select class="input" id="person-role"><option value="">— الدور —</option>${roles.map((r) => `<option value="${esc(r.id)}" ${editPerson && editPerson.roleId === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>
-        <input class="input" id="person-pin" inputmode="numeric" placeholder="رمز خاص بالشخص (اختياري)" value="${esc(editPerson ? editPerson.pin : "")}" />
+        <input class="input" id="person-pin" inputmode="numeric" placeholder="${editPerson && secretIsHashed(editPerson.pin) ? "محفوظ — فاضي ما يتغيّر، - بدون رمز" : "رمز خاص بالشخص (اختياري)"}" value="${esc(editPerson ? secretShow(editPerson.pin) : "")}" />
       </div>
       ${ui.personError ? `<div style="color:${DANGER};font-size:11.5px;font-weight:700;margin-top:8px;">${esc(ui.personError)}</div>` : ""}
       <div style="display:flex;gap:6px;margin-top:10px;">${pillBtn(editPerson ? "حفظ" : "إضافة", { action: "person-save" })}${pillBtn("إلغاء", { variant: "ghost", action: "person-cancel" })}</div>
@@ -25820,7 +25816,7 @@ function attachClickListener() {
         const g = (id) => { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; };
         const name = g("sp-ename-" + ds.id), roleId = g("sp-erole-" + ds.id), pin = g("sp-epin-" + ds.id);
         if (!name || !roleId) break;
-        S.persons = personsList().map((p) => p.id === ds.id ? { ...p, name, roleId, pin } : p);
+        S.persons = personsList().map((p) => p.id === ds.id ? { ...p, name, roleId, pin: secretKeep(pin, p.pin) } : p);
         dataStore.savePersons(S.persons);
         S.ui.personEditId = null; render(); break;
       }
@@ -25979,6 +25975,10 @@ function attachClickListener() {
         const p = personsList().find((x) => x.id === ds.id);
         if (!p) break;
         if (personEffectivePin(p)) { S.ui.pinPersonId = p.id; S.ui.pinError = ""; render(); break; }
+        if (dbConnected() && S.sessionToken) {
+          (async () => { const d = await supabaseRpc("app_check_pin", { p_token: S.sessionToken, p_person_id: p.id, p_pin: "" }); if (d && d.ok) enterUnitAsPerson(p); else { S.ui.pinPersonId = p.id; S.ui.pinError = (d && d.error) || "تعذر التحقق"; render(); } })();
+          break;
+        }
         enterUnitAsPerson(p);
         break;
       }
@@ -25986,7 +25986,18 @@ function attachClickListener() {
         const p = personsList().find((x) => x.id === ds.id);
         const el = document.getElementById("person-pin-input");
         if (!p) break;
-        if (String(el ? el.value : "").trim() !== personEffectivePin(p)) { S.ui.pinError = "الرمز غير صحيح"; render(); break; }
+        const typed = String(el ? el.value : "").trim();
+        if (dbConnected() && S.sessionToken) {
+          if (S.ui.pinBusy) break;
+          S.ui.pinBusy = true;
+          (async () => {
+            const d = await supabaseRpc("app_check_pin", { p_token: S.sessionToken, p_person_id: p.id, p_pin: typed });
+            S.ui.pinBusy = false;
+            if (d && d.ok) { S.ui.pinError = ""; enterUnitAsPerson(p); } else { S.ui.pinError = (d && d.error) || "الرمز غير صحيح"; render(); }
+          })();
+          break;
+        }
+        if (typed !== personEffectivePin(p)) { S.ui.pinError = "الرمز غير صحيح"; render(); break; }
         enterUnitAsPerson(p);
         break;
       }
@@ -26001,7 +26012,7 @@ function attachClickListener() {
         const mode = "admin"; // «نوع الدخول» القديم (رئيسة/مراجعة إضافية) أُلغي مع المسار الثابت
         const pin = g("role-pin");
         if (S.ui.roleEditId) {
-          S.roles = list.map((r) => r.id === S.ui.roleEditId ? { ...r, name, mode, pin, description: g("role-desc") } : r);
+          S.roles = list.map((r) => r.id === S.ui.roleEditId ? { ...r, name, mode, pin: secretKeep(pin, r.pin), description: g("role-desc") } : r);
         } else {
           S.roles = [...list, { id: uid("role"), name, mode, pin, description: g("role-desc"), permissions: {}, status: "active", createdAt: Date.now() }];
         }
@@ -26026,7 +26037,7 @@ function attachClickListener() {
         if (!name || !ownerId || !roleId) { S.ui.personError = "الاسم والجهة والدور مطلوبة"; render(); break; }
         const list = personsList();
         if (S.ui.personEditId) {
-          S.persons = list.map((p) => p.id === S.ui.personEditId ? { ...p, name, ownerId, roleId, pin } : p);
+          S.persons = list.map((p) => p.id === S.ui.personEditId ? { ...p, name, ownerId, roleId, pin: secretKeep(pin, p.pin) } : p);
         } else {
           S.persons = [...list, { id: uid("person"), name, ownerKind: "unit", ownerId, roleId, pin, permsOverride: {}, status: "active", createdAt: Date.now() }];
         }
