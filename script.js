@@ -1220,10 +1220,11 @@ async function supabaseRpc(fn, args) {
   if (!r.ok) return { ok: false, error: r.error || "تعذر الاتصال بقاعدة البيانات" };
   return (r.data && typeof r.data === "object") ? r.data : { ok: false, error: "رد غير متوقع من القاعدة" };
 }
-function secretIsHashed(v) { return /^\$2[abxy]\$\d\d\$/.test(String(v || "")); }
+// b608: الأرقام نفسها في خزنة القاعدة؛ الجداول فيها «•» تعني «فيه رقم محفوظ» بس
+function secretIsHashed(v) { const t = String(v || ""); return t === "\u2022" || /^\$2[abxy]\$\d\d\$/.test(t); }
 function secretShow(v) { return secretIsHashed(v) ? "" : String(v || ""); }
 // خانة رقم سري في نماذج الإدارة: فاضية = يبقى المحفوظ، و«-» = بدون رقم
-function secretKeep(typed, old) { const t = String(typed || "").trim(); if (t === "-") return ""; return t || (secretIsHashed(old) ? old : ""); }
+function secretKeep(typed, old) { const t = String(typed || "").trim(); if (t === "-") return secretIsHashed(old) ? "__clear__" : ""; return t || (secretIsHashed(old) ? old : ""); }
 function loginResultFromRpc(d) {
   if (!d || !d.ok) return { ok: false, error: (d && d.error) || "تعذر تسجيل الدخول" };
   const k = d.kind, id = d.id, name = d.name || "";
@@ -3535,6 +3536,14 @@ const SESSION_KEY = "prs:session";
 function sessionGet() { try { const v = sessionStorage.getItem(SESSION_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function sessionPut(o) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(o)); } catch (e) { /* تجاهل */ } }
 function sessionClear() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* تجاهل */ } }
+// b608: عند الخروج تنمسح نسخ البيانات المحفوظة في المتصفح (الحسابات والأشخاص والتقارير)
+function clearLocalDataCaches() {
+  try {
+    ["prs:units", "prs:departments", "prs:offices", "prs:persons", "prs:roles", "prs:org-levels", "prs:approval-paths", "prs:report-tabs"].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+    const rk = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf("prs:reports:") === 0) rk.push(k); }
+    rk.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  } catch (e) { /* المتصفح يمنع التخزين */ }
+}
 function sessionSaveToken(t) { if (t) sessionPut({ t: t, sel: null }); else sessionClear(); }
 function sessionSaveSel(sel) { const s = sessionGet(); if (s) { s.sel = sel; sessionPut(s); } }
 function sessionClickAction(action, data) {
@@ -3656,6 +3665,7 @@ function doLogout() {
   if (S.sessionToken && dbConnected()) { supabaseRpc("app_logout", { p_token: S.sessionToken }).catch(() => {}); }
   S.sessionToken = "";
   sessionClear();
+  if (dbConnected()) clearLocalDataCaches();
   S.levelScope = null;
   S.entryLink = parseEntryParam(); S.ui.portalType = ""; S.ui.portalSkip = false; S.ui.portalFromType = "";
   S.currentUser = null; S.currentPersonId = null; S.currentPersonName = ""; S.currentEntryRoleName = ""; S.currentUnitId = null; S.currentDepartmentId = null; S.currentOfficeId = null; S.isAdmin = false; S.isDepartmentUser = false; S.isExecutive = false; S.isOfficeUser = false; S.cameFromAllReports = false; S.adminPreviewOrigin = null; S.pendingUnitLoginId = null; S.pendingEntityLogin = null; S.currentUnitEntryMode = null; S.allowedPages = null; S.allowedActions = null; S.allowedButtons = null; S.personNotifyTabs = null; S.view = "login"; S.ui = {};
@@ -27644,7 +27654,14 @@ function liveSig() {
 }
 async function liveSyncReports() {
   await pendingSupabaseWrite("reports");
-  const res = await supabaseRequest("reports?select=*");
+  // b608: كل حساب يجيب تقارير الوحدات اللي عنده بس (مو كل التقارير)
+  let q = "reports?select=*";
+  if (!S.isAdmin) {
+    const keys = Object.keys(S.reports || {}).filter(Boolean);
+    if (!keys.length) return;
+    q += "&unit_id=in.(" + keys.map((k) => '"' + encodeURIComponent(String(k).replace(/"/g, "")) + '"').join(",") + ")";
+  }
+  const res = await supabaseRequest(q);
   if (!res.ok || !Array.isArray(res.data)) return;
   const by = {};
   res.data.forEach((row) => { (by[row.unit_id] = by[row.unit_id] || []).push(rowToReport(row)); });
@@ -27742,7 +27759,7 @@ function boot() {
     if (S.entryLink || portalEnabled()) Promise.all([refreshUnitsAndDepartmentsFromDb(), refreshOrgLevelsFromDb()]).then(() => { applyEntryHomeScreen(); if (!S.currentUser) render(); }).catch(() => {});
   });
   if (dbConnected()) refreshDashboardConfigFromDb().then(() => render()).catch(() => {});
-  if (dbConnected()) refreshOrgLevelsFromDb().then(() => { if (S.view === "org-levels" || S.view === "units-manage") render(); }).catch(() => {});
+  // b608: الهيكل ما ينحمّل قبل الدخول (إلا للبوابة أو رابط الجهة فوق)
   if (dbConnected()) startLiveSync();
   sessionRestore().catch(() => { sessionClear(); });
 }
