@@ -932,7 +932,7 @@ async function supabaseRequest(path, options) {
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         "Content-Type": "application/json",
         Prefer: options.prefer || "return=representation",
-      }, options.headers || {}),
+      }, (typeof S !== "undefined" && S && S.sessionToken) ? { "x-app-token": S.sessionToken } : {}, options.headers || {}),
       body: options.body,
     });
     if (!res.ok) {
@@ -3185,6 +3185,7 @@ async function handleLoginSubmit() {
 async function finishDbLogin(result) {
   S.ui.loginBusy = true; render();
   S.sessionToken = result.token || "";
+  lastSessionTouch = Date.now();
   if (result.levelId) {
     try { await refreshUnitsAndDepartmentsFromDb(); await refreshOrgLevelsFromDb(); await refreshRolesPersonsFromDb(); await refreshApprovalPathsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
     try { await refreshReportTabsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
@@ -3201,6 +3202,7 @@ async function finishDbLogin(result) {
   }
   try { await refreshReportTabsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
   try { await refreshOrgLevelsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
+  try { await refreshDashboardConfigFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
   if (result.user && result.user.role !== "admin" && result.user.unitId) {
     // نحتاج الأشخاص قبل شاشة "كيف تريدين الدخول؟"
     try { await refreshRolesPersonsFromDb(); } catch (e) { /* نكمل بالنسخة المحلية */ }
@@ -27717,8 +27719,23 @@ function liveTyping() {
   const a = document.activeElement;
   return !!a && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["button", "checkbox", "radio", "submit"].includes(a.type)));
 }
+// b609: الجلسة تتجدد وهي مفتوحة (كل ١٠ دقائق)، ولو انتهت يرجع لصفحة الدخول بدل ما يشتغل بدون بيانات
+let lastSessionTouch = Date.now();
+async function touchSession() {
+  if (!S.sessionToken || !dbConnected() || Date.now() - lastSessionTouch < 600000) return true;
+  lastSessionTouch = Date.now();
+  const d = await supabaseRpc("app_session", { p_token: S.sessionToken });
+  if (d && d.ok === false && !d.error) {
+    doLogout();
+    S.ui.loginError = "انتهت الجلسة. سجّلي الدخول من جديد";
+    render();
+    return false;
+  }
+  return true;
+}
 async function liveSync() {
   if (liveSyncBusy || !dbConnected() || !S.currentUser || document.hidden) return;
+  if (!(await touchSession())) return;
   // تعديل قبل لحظات: ننتظر لين توصل كتابته للقاعدة، عشان ما نرجّع نسخة أقدم منه
   if (Date.now() - lastDbWriteAt < 5000) { setTimeout(liveSync, 5000); return; }
   liveSyncBusy = true;
