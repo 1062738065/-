@@ -1457,8 +1457,19 @@ const dataStore = {
 };
 
 /* ---- Multi-report helpers (operate on S.reports[unitId] = array) ---------- */
+// b610: أول مرة تحتاج الصفحة تقارير وحدة في هذي الجلسة، نجيبها من القاعدة على طول
+// (قبل كانت تعتمد على النسخة المحفوظة في المتصفح، واللي صارت تنمسح عند الخروج من b608)
+const repFetchedThisSession = new Set();
+let repFetchRenderT = null;
 function ensureUnitReportsLoaded(unitId) {
   if (!S.reports[unitId]) S.reports[unitId] = dataStore.getReports(unitId);
+  if (unitId && S.currentUser && dbConnected() && !repFetchedThisSession.has(unitId) && unitId !== S.currentUnitId) {
+    repFetchedThisSession.add(unitId);
+    refreshReportsFromDb(unitId).then(() => {
+      clearTimeout(repFetchRenderT);
+      repFetchRenderT = setTimeout(() => { if (S.currentUser && !liveTyping() && !liveDirty()) render(); }, 300);
+    }).catch(() => { repFetchedThisSession.delete(unitId); });
+  }
   const L = S.reports[unitId]; for (let i = 0; i < L.length; i++) { indStampRows(L[i], unitId); anMigSummary(L[i]); }
   if (S.__dashRule) return L.filter(dashRuleOk); // b538: أثناء رسم لوحة لها «التقارير اللي تدخل اللوحة»
   return L;
@@ -3667,6 +3678,7 @@ function doLogout() {
   if (S.sessionToken && dbConnected()) { supabaseRpc("app_logout", { p_token: S.sessionToken }).catch(() => {}); }
   S.sessionToken = "";
   sessionClear();
+  try { repFetchedThisSession.clear(); } catch (e) {}
   if (dbConnected()) clearLocalDataCaches();
   S.levelScope = null;
   S.entryLink = parseEntryParam(); S.ui.portalType = ""; S.ui.portalSkip = false; S.ui.portalFromType = "";
