@@ -15732,8 +15732,11 @@ function renderUpAllReports(scopeUnits) {
     const dept = unitDeptView(u);
     reportsVisibleForMe(u, ensureUnitReportsLoaded(u.id)).forEach((r) => rows.push({ unit: u, dept, report: r }));
   });
+  // b611: التقرير الواقف عند مرحلتي يطلع لي حتى لو وحدته مو تحتي مباشرة
+  // (مثل وحدة الأجور تحت الموارد البشرية ومسارها يمر على شؤون المكاتب)
+  const mineItems = apPendingForMe();
+  mineItems.forEach((it) => { if (!rows.some((x) => x.report.id === it.report.id)) rows.push({ unit: it.unit, dept: unitDeptView(it.unit), report: it.report }); });
   rows.sort((a, b) => (b.report.createdAt || 0) - (a.report.createdAt || 0));
-  const mineItems = apPendingForMe().filter((it) => units.some((u) => u.id === it.unit.id));
   const mineIds = new Set(mineItems.map((it) => it.report.id));
   const grp = (x) => mineIds.has(x.report.id) ? "mine" : x.report.status === "custom_pending" ? "fwd" : (x.report.status === "completed" || x.report.status === "approved") ? "done" : "ret";
   const tabs = [
