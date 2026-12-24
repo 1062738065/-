@@ -3680,6 +3680,7 @@ function doLogout() {
   S.sessionToken = "";
   sessionClear();
   try { repFetchedThisSession.clear(); } catch (e) {}
+  S.__driveKey = "";
   if (dbConnected()) clearLocalDataCaches();
   S.levelScope = null;
   S.entryLink = parseEntryParam(); S.ui.portalType = ""; S.ui.portalSkip = false; S.ui.portalFromType = "";
@@ -24356,7 +24357,15 @@ function downloadBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 function archiveFolderId(url) { const m = /\/folders\/([A-Za-z0-9_-]+)/.exec(String(url || "")); return m ? m[1] : ""; }
+// b617: مفتاح سكربت Drive ياخذه الموقع من القاعدة بعد الدخول بس، ويرسله مع كل طلب
+async function driveKeyForPost() {
+  if (!S.sessionToken || !dbConnected()) return "";
+  if (S.__driveKey) return S.__driveKey;
+  try { const d = await supabaseRpc("app_drive_key", { p_token: S.sessionToken }); if (d && d.ok && d.key) S.__driveKey = String(d.key); } catch (e) { /* السكربت يرد بخطأ واضح لو احتاج مفتاح */ }
+  return S.__driveKey || "";
+}
 async function archivePost(a, payload) {
+  { const dk = await driveKeyForPost(); if (dk) payload = Object.assign({}, payload, { k: dk }); }
   const res = await fetch(a.scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" });
   let out = null; try { out = await res.json(); } catch (e) { throw new Error("ردّ السكربت غير مفهوم — تأكدي أن نشره «أي شخص» وأن الرابط ينتهي بـ /exec"); }
   if (!out || !out.ok) throw new Error((out && out.error) || "فشل غير معروف");
