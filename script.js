@@ -921,7 +921,7 @@ function pwcMissKeys(p) {
   return out;
 }
 function pwcCardHtml(p, i, live) {
-  const E = esc, A = arabicDigits, nm = String(p.name || "").trim(), miss = pwcMissKeys(p);
+  const E = esc, nm = String(p.name || "").trim(), miss = pwcMissKeys(p);
   const cs = (Array.isArray(p.counts) ? p.counts : []).filter((c) => c && String(c.unit || "").trim());
   const c0 = cs.find((c) => String(c.done == null ? "" : c.done).trim() !== "") || cs[0] || null;
   const nz = (v) => (v == null || String(v).trim() === "" ? null : v);
@@ -930,14 +930,18 @@ function pwcCardHtml(p, i, live) {
   const pct = c0 ? (done != null && Number(tgt) > 0 ? Math.round((Number(done) / Number(tgt)) * 100) : null) : (nz(p.completionPercent) != null ? Number(p.completionPercent) : null);
   const unit = (c0 && c0.unit) || p.countUnit || "";
   const moreU = cs.length > 1 ? cs.length - 1 : 0;
-  const nT = pwcToolsOf(p).length, nE = pwcEvCount(p), nA = pwcAnalysesOf(p).length;
-  const btn = (k, ic, lbl, n, req) => `<button type="button" class="pwc-act${req && !n ? " miss" : ""}" ${live ? `data-action="pwc-go" data-k="${k}" data-pid="${E(p.id)}"` : "disabled"}><span class="pwc-ai">${pwcIco(ic, 19)}</span><span>${lbl}</span>${n ? `<span class="pwc-cnt">${A(n)}</span>` : `<span class="pwc-plus">${pwcIco("plus", 13)}</span>`}</button>`;
-  const sk = p.pwSkip || {};
+  const nT = pwcToolsOf(p).length, nE = pwcEvCount(p), nA = pwcAnalysesOf(p).length, sk = p.pwSkip || {};
+  const R = 22, C = 2 * Math.PI * R, pv = Math.max(0, Math.min(100, pct || 0));
+  const ring = pct != null ? `<div class="pwc-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${R}" fill="none" stroke="#f1e8ea" stroke-width="5"/><circle cx="28" cy="28" r="${R}" fill="none" stroke="#b88a97" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * pv / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 28 28)"/></svg><span>${pct}%</span></div>` : "";
+  const btn = (k, ic, lbl, n, req) => `<button type="button" class="pwc-act" ${live ? `data-action="pwc-go" data-k="${k}" data-pid="${E(p.id)}"` : "disabled"}>${pwcIco(ic, 15)}<span>${lbl}</span>${n ? `<em>${n}</em>` : req ? `<i class="pwc-need" title="ناقص"></i>` : ""}</button>`;
   return `<div class="pwc-card${miss.length ? " inc" : ""}" ${live ? `data-action="pwc-edit" data-pid="${E(p.id)}"` : ""}>
-    <div class="pwc-top"><div class="pwc-nm">${E(nm || ("العمل / البرنامج " + A(i + 1)))}</div><span class="pwc-st ${miss.length ? "y" : "g"}">${miss.length ? "باقي " + A(miss.length) : "مكتمل"}</span>${live ? removeBtn("programs", p.id) : ""}</div>
-    <div class="pwc-meta">${p.workType ? `<span class="pwc-type">${E(p.workType)}</span>` : ""}</div>
-    <div class="pwc-big"><div><div class="pwc-sm">المنجز</div><b class="pwc-n">${done == null ? "—" : A(done)}</b> <span class="pwc-sm">${E(unit)}${moreU ? " · +" + A(moreU) + " بنود" : ""}</span></div>
-      <div class="pwc-r">${tgt != null ? `من ${A(tgt)}${pct != null ? ` · <b>${A(pct)}٪</b>` : ""}<div class="pwc-pb"><i style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></div>` : `<span class="pwc-sm">بدون مستهدف</span>`}</div></div>
+    <div class="pwc-body">
+      <div class="pwc-top"><div style="flex:1;min-width:0"><div class="pwc-nm">${E(nm || ("العمل / البرنامج " + (i + 1)))}</div>${p.workType ? `<div class="pwc-type">${E(p.workType)}</div>` : ""}</div>
+        <span class="pwc-st ${miss.length ? "y" : "g"}">${miss.length ? "باقي " + miss.length : "مكتمل"}</span>${live ? removeBtn("programs", p.id) : ""}</div>
+      <div class="pwc-big"><div style="flex:1"><div class="pwc-sm">المنجز</div><div><b class="pwc-n">${done == null ? "—" : E(String(done))}</b> <span class="pwc-u">${E(unit)}</span></div>
+        <div class="pwc-sm">${tgt != null ? "من " + E(String(tgt)) : "بدون مستهدف"}${moreU ? " · +" + moreU + " بنود" : ""}</div></div>${ring}</div>
+      ${String(p.notes || "").trim() ? `<div class="pwc-note">${E(String(p.notes).trim())}</div>` : ""}
+    </div>
     <div class="pwc-acts">${btn("ev", "clip", "شاهد", nE, !sk.ev)}${btn("an", "chart", "تحليل", nA, !sk.an)}${btn("tl", "ruler", "أداة قياس", nT, false)}</div>
   </div>`;
 }
@@ -955,7 +959,7 @@ function pwcEditModalHtml(schema, d) {
   const id = S.ui.pwEdit; if (!id) return "";
   const list = d.programs || [], item = list.find((x) => x.id === id); if (!item) return "";
   const nm = String(item.name || "").trim();
-  const body = renderSchemaFieldsHtml(schema.fields, "programs", item.id, item, d) + pwBlockHtml(item);
+  const body = renderSchemaFieldsHtml(schema.fields, "programs", item.id, item, d) + `<div style="margin-top:14px">${fieldWrap("ملاحظات (اختياري)", txt("programs", item.id, "notes", item.notes, "أي ملاحظات على هذا العمل", 70))}</div>` + pwBlockHtml(item);
   const foot = `${pillBtn("حفظ والرجوع للأعمال", { action: "pwc-close" })}${list.indexOf(item) < list.length - 1 ? pillBtn("العمل التالي ←", { variant: "ghost", action: "pwc-next", data: { pid: item.id } }) : ""}`;
   return pwcModalHtml("بيانات العمل", nm, body, foot);
 }
@@ -964,12 +968,12 @@ function pwcMissModalHtml(d) {
   const item = (d.programs || []).find((x) => x.id === id); if (!item) return "";
   const ks = pwcMissKeys(item); if (!ks.length) return "";
   const rows = ks.map((k) => `<div class="pwc-mrow"><span class="pwc-mic">${pwcIco(PWC_MISS[k][2], 17)}</span><b>${PWC_MISS[k][0]}</b><span class="pwc-sm">— ${PWC_MISS[k][1]}</span><span style="flex:1"></span>${pillBtn("ما يحتاج", { variant: "ghost", action: "pwc-skip", data: { pid: id, k } })}</div>`).join("");
-  return pwcModalHtml(`<span style="color:#c98a1b;display:inline-flex">${pwcIco("alert", 18)}</span> باقي في «${esc(String(item.name || "").trim() || "العمل")}»`, "", `<div class="pwc-sm" style="margin:2px 0 6px">علّمي «ما يحتاج» على اللي ما يخص هذا العمل</div>${rows}`,
+  return pwcModalHtml(`<span style="color:#c9a45c;display:inline-flex">${pwcIco("alert", 17)}</span> باقي في «${esc(String(item.name || "").trim() || "العمل")}»`, "", `<div class="pwc-sm" style="margin:2px 0 6px">علّمي «ما يحتاج» على اللي ما يخص هذا العمل</div>${rows}`,
     `${pillBtn("كمّلي العمل", { action: "pwc-edit", data: { pid: id } })}${pillBtn("انتقلي للتالي", { variant: "ghost", action: "pwc-go-next", data: { pid: id } })}`);
 }
 function pwcSubModalWrap(section, fieldsHtml) {
   const nm = pfName() || S.ui.evdProg || "";
-  const lab = section.id === "tools" ? "أداة القياس" : section.id === "analysis" ? "تحليل النتائج" : "الشواهد والمرفقات";
+  const lab = section.id === "tools" ? "أدوات القياس" : section.id === "analysis" ? "تحليل النتائج" : "الشواهد والمرفقات";
   const back = pwcCardsHtml(pfProgramsList(), false);
   return `<div class="card card-lg"><div class="prs-title" style="font-size:17px;font-weight:800;margin-bottom:12px">الأعمال والبرامج</div>${back}</div>` +
     pwcModalHtml(lab, nm, fieldsHtml + (S.sectionSaveError ? `<div class="error-box" style="margin-top:16px;">${esc(S.sectionSaveError)}</div>` : ""), pillBtn("حفظ والرجوع للأعمال", { action: "pwc-back" }));
@@ -977,7 +981,8 @@ function pwcSubModalWrap(section, fieldsHtml) {
 function renderSchemaRepeaterHtml(schema, d) {
   const pfN = (schema.arrayKey === "tools" || schema.arrayKey === "evidenceItems") ? pfName() : "";
   // b349: تظهر كل العناصر تحت بعض؛ وعناصر البرنامج المركَّز عليه تأتي أولًا (بدل إخفاء الباقي حتى «عرض العام»)
-  const items = pfN ? (() => { const all = d[schema.arrayKey] || []; const mine = (x) => String(x.relatedProgram || "").trim() === pfN || (schema.arrayKey === "tools" && (() => { try { const p = pfProgramsList().find((q) => String(q.name || "").trim() === pfN); return !!(p && toolIsOf(x, p)); } catch (e) { return false; } })()); return all.filter(mine).concat(all.filter((x) => !mine(x))); })() : (d[schema.arrayKey] || []);
+  let items = pfN ? (() => { const all = d[schema.arrayKey] || []; const mine = (x) => String(x.relatedProgram || "").trim() === pfN || (schema.arrayKey === "tools" && (() => { try { const p = pfProgramsList().find((q) => String(q.name || "").trim() === pfN); return !!(p && toolIsOf(x, p)); } catch (e) { return false; } })()); return all.filter(mine).concat(all.filter((x) => !mine(x))); })() : (d[schema.arrayKey] || []);
+  if (S.ui.pwModalBack && pfN && (schema.arrayKey === "tools" || schema.arrayKey === "evidenceItems")) { const fp = pfProgramsList().find((q) => q.id === S.ui.progFocus); items = items.filter((x) => String(x.relatedProgram || "").trim() === pfN || (schema.arrayKey === "tools" && fp && (() => { try { return toolIsOf(x, fp); } catch (e) { return false; } })())); }
   const expandedId = schemaExpandedItemId(schema.arrayKey, items);
   const rows = items.map((item, i) => {
     const isOpen = (items.length === 1 && schema.arrayKey !== "programs") || item.id === expandedId;
@@ -993,7 +998,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const belowMin = schema.minItems != null && items.length > 0 && items.length < schema.minItems;
   const minWarningHtml = belowMin ? `<div class="hint bad">أضيفي ${schema.minItems - items.length} ${schema.itemLabelPlural || schema.itemLabel} إضافية على الأقل لاستيفاء الحد الأدنى (${schema.minItems}).</div>` : "";
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
-  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}</div>${xlPanelHtml()}${pwcCardsHtml(items, true)}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}`;
+  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}</div>${xlPanelHtml()}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
@@ -20749,9 +20754,10 @@ function anMigSummary(r) {
 }
 function analysisGeneralHas(d) { return !!(d.generalOn || ["summary", "positiveResult", "positiveEvidence", "positiveInterpretation", "positiveImpact", "improvementResult", "improvementGapSize", "improvementWeaknessLocation", "improvementCauses", "improvementAction"].some((k) => String(d[k] || "").trim())); }
 function programAnalysesFormHtml(d) {
-  const list = d.programAnalyses || [], progs = rptProgramList();
+  const pwcM = !!(S.ui.pwModalBack && S.ui.progFocus), pwcP = pwcM ? pfProgramsList().find((q) => q.id === S.ui.progFocus) : null;
+  const list = (d.programAnalyses || []).filter((a) => !pwcM || a.programId === S.ui.progFocus || (pwcP && a.programId === "n:" + String(pwcP.name || "").trim())), progs = rptProgramList();
   const key = (p) => p.id || ("n:" + String(p.name).trim());
-  const hasGen = analysisGeneralHas(d);
+  const hasGen = pwcM ? false : analysisGeneralHas(d);
   const all = (hasGen ? [{ id: "__general" }] : []).concat(list);
   const openId = schemaExpandedItemId("analyses", all);
   const body = (arr, id, a, withProg) => `${withProg ? fieldWrap("العمل أو البرنامج المرتبط", `<select class="input" ${bindAttrs(arr, id, "programId")}>${`<option value="">اختاري العمل أو البرنامج</option>` + progs.map((p) => `<option value="${esc(key(p))}" ${a.programId === key(p) ? "selected" : ""}>${esc(String(p.name).trim())}</option>`).join("")}</select>`) : ""}
@@ -20781,7 +20787,7 @@ function programAnalysesFormHtml(d) {
   }).join("");
   const mItem = (k, t, sm, dis) => `<div ${dis ? "" : `data-action="an-add" data-k="${k}"`} style="padding:10px 14px;border-bottom:1px solid #f3e6ea;${dis ? "opacity:.5" : "cursor:pointer"}"><b style="font-size:13px">${t}</b><div style="font-size:11px;color:#8a7279">${sm}</div></div>`;
   const menu = S.ui.anMenu ? `<div style="position:absolute;inset-inline-end:0;top:100%;margin-top:6px;z-index:20;min-width:240px;border:1px solid #ead9de;border-radius:12px;background:#fff;box-shadow:0 6px 18px rgba(107,35,55,.14);overflow:hidden">${mItem("general", "تحليل عام للوحدة", hasGen ? "موجود بالفعل" : "نتائج لا ترتبط ببرنامج معيّن", hasGen)}${mItem("program", "تحليل لعمل أو برنامج", "يظهر داخل بطاقة ذلك البرنامج")}</div>` : "";
-  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #ead9de;padding-bottom:8px;margin:18px 0 10px"><div class="subhead" style="margin:0;border:0;padding:0">تحليل النتائج</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="position:relative">${pillBtn("إضافة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-menu" })}${menu}</div>${pillBtn("إدخال من نص", { variant: "ghost", icon: iconLayers(15, ROSE), action: "bk-open", data: { arr: "programAnalyses" } })}</div></div><div class="hint" style="margin:0 0 8px">أضيفي تحليلًا عامًا للوحدة، أو تحليلًا لعمل أو برنامج بعينه فيظهر داخل بطاقته في التقرير. وتحليل الاستبانة المربوطة ببرنامج يُضاف هنا تلقائيًا.</div>${bkPanelHtml("programAnalyses")}${items}`;
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #ead9de;padding-bottom:8px;margin:18px 0 10px"><div class="subhead" style="margin:0;border:0;padding:0">تحليل النتائج</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="position:relative">${pwcM ? pillBtn("إضافة تحليل لهذا العمل", { variant: "primary", icon: iconPlus(15, "#fff"), action: "pwc-an-add" }) : pillBtn("إضافة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-menu" }) + menu}</div>${pillBtn("إدخال من نص", { variant: "ghost", icon: iconLayers(15, ROSE), action: "bk-open", data: { arr: "programAnalyses" } })}</div></div><div class="hint" style="margin:0 0 8px">أضيفي تحليلًا عامًا للوحدة، أو تحليلًا لعمل أو برنامج بعينه فيظهر داخل بطاقته في التقرير. وتحليل الاستبانة المربوطة ببرنامج يُضاف هنا تلقائيًا.</div>${bkPanelHtml("programAnalyses")}${items}`;
 }
 function cmpSecOn() { try { return SECTIONS.some((x) => x.id === "comparisons"); } catch (e) { return false; } }
 function comparisonsSectionHtml(d) {
@@ -20799,6 +20805,7 @@ function comparisonsSectionHtml(d) {
 }
 /* ---- تحليل النتائج ---- */
 function analysisSectionHtml(d) {
+  if (S.ui.pwModalBack && S.ui.progFocus) return programAnalysesFormHtml(d);
   const comparisons = d.comparisons || [];
   // حقول المقارنة نفسها صارت مُدارة من محرك الحقول العام (SECTION_FIELD_SCHEMAS.
   // analysisComparisons)، فتقدرين تضيفين/تعدّلين/ترتّبين حقولها من "إدارة حقول
@@ -27753,6 +27760,7 @@ function handleReportEditorAction(action, ds) {
       }
       return true;
     }
+    case "pwc-an-add": { if (!S.ui.progFocus) return true; const al = getItemList("programAnalyses"), a = { ...EMPTY_ITEM_FACTORY.programAnalyses(), programId: S.ui.progFocus }; al.push(a); S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {}; S.ui.expandedRepeatItem.analyses = a.id; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
     case "pwc-back": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
@@ -27805,6 +27813,7 @@ function handleReportEditorAction(action, ds) {
         if (!schema || schema.maxItems == null || list.length < schema.maxItems) {
           const item = factory();
           if ((ds.arr === "tools" || ds.arr === "evidenceItems") && pfName()) item.relatedProgram = pfName();
+          if (ds.arr === "tools" && pfName() && S.ui.progFocus) { item.linkKind = "work"; item.linkIds = [S.ui.progFocus]; }
           list.push(item);
           if (schema) {
             S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {};
