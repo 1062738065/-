@@ -912,12 +912,12 @@ function pwcAnalysesOf(p) {
 function pwcToolsOf(p) { const nm = String((p && p.name) || "").trim(); return pwLists().tools.filter((t) => { let ok = false; try { ok = toolIsOf(t, p); } catch (e) {} return ok || (nm && t.relatedProgram && jrNorm(t.relatedProgram) === jrNorm(nm)); }); }
 function pwcEvCount(p) { const nm = String((p && p.name) || "").trim(); if (!nm) return 0; try { return evdProgCount(nm) || 0; } catch (e) { return 0; } }
 function pwcHasCount(p) { if (!p) return false; if (Array.isArray(p.counts) && p.counts.some((c) => c && String(c.done == null ? "" : c.done).trim() !== "")) return true; return String(p.actualBeneficiaries == null ? "" : p.actualBeneficiaries).trim() !== ""; }
-const PWC_MISS = { count: ["ماذا نعدّ", "فاضي", "table"], ev: ["الشواهد", "ما فيه شاهد مربوط", "clip"], an: ["التحليل", "ما فيه تحليل", "chart"] };
+const PWC_MISS = { count: ["ماذا نعدّ", "فاضي", "table"], ev: ["الشواهد", "ما فيه شاهد مربوط", "clip"], an: ["تحليل النتائج", "ما فيه تحليل", "chart"] };
 function pwcMissKeys(p) {
   const sk = p.pwSkip || {}, out = [];
   if (!pwcHasCount(p) && !sk.count) out.push("count");
-  if (!pwcEvCount(p) && !sk.ev) out.push("ev");
   if (!pwcAnalysesOf(p).length && !sk.an) out.push("an");
+  if (!pwcEvCount(p) && !sk.ev) out.push("ev");
   return out;
 }
 function pwcCardHtml(p, i, live) {
@@ -933,7 +933,7 @@ function pwcCardHtml(p, i, live) {
   const nT = pwcToolsOf(p).length, nE = pwcEvCount(p), nA = pwcAnalysesOf(p).length, sk = p.pwSkip || {};
   const R = 22, C = 2 * Math.PI * R, pv = Math.max(0, Math.min(100, pct || 0));
   const ring = pct != null ? `<div class="pwc-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${R}" fill="none" stroke="#f1e8ea" stroke-width="5"/><circle cx="28" cy="28" r="${R}" fill="none" stroke="#b88a97" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * pv / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 28 28)"/></svg><span>${pct}%</span></div>` : "";
-  const btn = (k, ic, lbl, n, req) => `<button type="button" class="pwc-act" ${live ? `data-action="pwc-go" data-k="${k}" data-pid="${E(p.id)}"` : "disabled"}>${pwcIco(ic, 15)}<span>${lbl}</span>${n ? `<em>${n}</em>` : req ? `<i class="pwc-need" title="ناقص"></i>` : ""}</button>`;
+  const btn = (k, ic, lbl, n, req) => `<button type="button" class="pwc-act${!n && req ? " need" : ""}" ${live ? `data-action="pwc-go" data-k="${k}" data-pid="${E(p.id)}"` : "disabled"}>${pwcIco(ic, 15)}<span>${lbl}</span>${n ? `<em>${n}</em>` : req ? `<i class="pwc-need" title="ناقص"></i>` : ""}</button>`;
   return `<div class="pwc-card${miss.length ? " inc" : ""}" ${live ? `data-action="pwc-edit" data-pid="${E(p.id)}"` : ""}>
     <div class="pwc-body">
       <div class="pwc-top"><div style="flex:1;min-width:0"><div class="pwc-nm">${E(nm || ("العمل / البرنامج " + (i + 1)))}</div>${p.workType ? `<div class="pwc-type">${E(p.workType)}</div>` : ""}</div>
@@ -942,11 +942,29 @@ function pwcCardHtml(p, i, live) {
         <div class="pwc-sm">${tgt != null ? "من " + E(String(tgt)) : "بدون مستهدف"}${moreU ? " · +" + moreU + " بنود" : ""}</div></div>${ring}</div>
       ${String(p.notes || "").trim() ? `<div class="pwc-note">${E(String(p.notes).trim())}</div>` : ""}
     </div>
-    <div class="pwc-acts">${btn("ev", "clip", "شاهد", nE, !sk.ev)}${btn("an", "chart", "تحليل", nA, !sk.an)}${btn("tl", "ruler", "أداة قياس", nT, false)}</div>
+    <div class="pwc-acts">${btn("tl", "ruler", "أداة قياس", nT, false)}${btn("an", "chart", "تحليل النتائج", nA, !sk.an)}${btn("ev", "clip", "شاهد", nE, !sk.ev)}</div>
+  </div>`;
+}
+function pwcGeneralCardHtml(live, demo) {
+  const prog = pfProgramsList(), names = new Set(prog.map((p) => jrNorm(String(p.name || "").trim())).filter(Boolean));
+  const tools = demo ? demo.t : pwLists().tools.filter((t) => !String(t.relatedProgram || "").trim() && !(t.linkIds || []).length);
+  let nA = 0, nE = 0;
+  if (demo) { nA = demo.a; nE = demo.e; } else {
+    try { const e = getCurrentReportEntry() || {}, ad = (e.sections && e.sections.analysis && e.sections.analysis.data) || {}; nA = analysisGeneralHas(ad) ? 1 : 0; } catch (x) {}
+    try { nE = evdRepo().filter(evdCanSee).filter((it) => (!it.unit_id || it.unit_id === S.currentUnitId) && !names.has(jrNorm(it.program || ""))).length; } catch (x) {}
+  }
+  const nT = demo ? demo.t : tools.length;
+  const btn = (k, ic, lbl) => `<button type="button" class="pwc-act" ${live ? `data-action="pwc-gen" data-k="${k}"` : "disabled"}>${pwcIco(ic, 15)}<span>${lbl}</span></button>`;
+  return `<div class="pwc-card pwc-gen">
+    <div class="pwc-body">
+      <div class="pwc-top"><span class="pwc-gic">${pwcIco("grid", 18)}</span><div style="flex:1;min-width:0"><div class="pwc-nm">عام — للوحدة كلها</div><div class="pwc-type">أدوات وتحليل وشواهد ما ترتبط بعمل معيّن</div></div></div>
+      <div class="pwc-gstats"><div><b>${nT}</b><span>أدوات عامة</span></div><div><b>${nA ? "✓" : "—"}</b><span>التحليل العام</span></div><div><b>${nE}</b><span>شواهد عامة</span></div></div>
+    </div>
+    <div class="pwc-acts">${btn("tl", "ruler", "أداة قياس")}${btn("an", "chart", "تحليل النتائج")}${btn("ev", "clip", "شاهد")}</div>
   </div>`;
 }
 function pwcCardsHtml(items, live) {
-  return `<div class="pwc-grid">${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}</div>`;
+  return `<div class="pwc-grid">${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}${S.ui.pwcDemoGen ? pwcGeneralCardHtml(false, S.ui.pwcDemoGen) : live ? pwcGeneralCardHtml(true) : ""}${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}</div>`;
 }
 function pwcToggleHtml() {
   const v = pwcView();
@@ -972,7 +990,7 @@ function pwcMissModalHtml(d) {
     `${pillBtn("كمّلي العمل", { action: "pwc-edit", data: { pid: id } })}${pillBtn("انتقلي للتالي", { variant: "ghost", action: "pwc-go-next", data: { pid: id } })}`);
 }
 function pwcSubModalWrap(section, fieldsHtml) {
-  const nm = pfName() || S.ui.evdProg || "";
+  const nm = S.ui.pwcGenMode ? "عام — للوحدة كلها" : (pfName() || S.ui.evdProg || "");
   const lab = section.id === "tools" ? "أدوات القياس" : section.id === "analysis" ? "تحليل النتائج" : "الشواهد والمرفقات";
   const back = pwcCardsHtml(pfProgramsList(), false);
   return `<div class="card card-lg"><div class="prs-title" style="font-size:17px;font-weight:800;margin-bottom:12px">الأعمال والبرامج</div>${back}</div>` +
@@ -982,6 +1000,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const pfN = (schema.arrayKey === "tools" || schema.arrayKey === "evidenceItems") ? pfName() : "";
   // b349: تظهر كل العناصر تحت بعض؛ وعناصر البرنامج المركَّز عليه تأتي أولًا (بدل إخفاء الباقي حتى «عرض العام»)
   let items = pfN ? (() => { const all = d[schema.arrayKey] || []; const mine = (x) => String(x.relatedProgram || "").trim() === pfN || (schema.arrayKey === "tools" && (() => { try { const p = pfProgramsList().find((q) => String(q.name || "").trim() === pfN); return !!(p && toolIsOf(x, p)); } catch (e) { return false; } })()); return all.filter(mine).concat(all.filter((x) => !mine(x))); })() : (d[schema.arrayKey] || []);
+  if (S.ui.pwModalBack && S.ui.pwcGenMode && (schema.arrayKey === "tools" || schema.arrayKey === "evidenceItems")) items = items.filter((x) => !String(x.relatedProgram || "").trim() && !(x.linkIds || []).length);
   if (S.ui.pwModalBack && pfN && (schema.arrayKey === "tools" || schema.arrayKey === "evidenceItems")) { const fp = pfProgramsList().find((q) => q.id === S.ui.progFocus); items = items.filter((x) => String(x.relatedProgram || "").trim() === pfN || (schema.arrayKey === "tools" && fp && (() => { try { return toolIsOf(x, fp); } catch (e) { return false; } })())); }
   const expandedId = schemaExpandedItemId(schema.arrayKey, items);
   const rows = items.map((item, i) => {
@@ -18885,7 +18904,7 @@ function loadSectionIntoDraft(sectionId) {
     S.reports[S.currentUnitId] = list;
   }
 }
-function openSection(sectionId) { if (sectionId !== "evidence" && S.ui) S.ui.evdProg = ""; if (S.ui && sectionId !== "tools" && sectionId !== "analysis" && sectionId !== "evidence") { S.ui.pwModalBack = false; } if (S.ui && sectionId !== "programs") { S.ui.pwEdit = null; S.ui.pwMiss = null; }
+function openSection(sectionId) { if (sectionId !== "evidence" && S.ui) S.ui.evdProg = ""; if (S.ui && sectionId !== "tools" && sectionId !== "analysis" && sectionId !== "evidence") { S.ui.pwModalBack = false; S.ui.pwcGenMode = false; } if (S.ui && sectionId !== "programs") { S.ui.pwEdit = null; S.ui.pwMiss = null; }
   loadSectionIntoDraft(sectionId);
   render();
 }
@@ -19720,7 +19739,8 @@ function evdLinkedCount(id) {
 }
 function evdRepoPageHtml() {
   evdLoad();
-  const f = S.ui.evdForm, pfN = S.activeSectionId === "evidence" && S.ui.evdProg ? S.ui.evdProg : "", items = evdRepo().filter(evdCanSee).filter((it) => !pfN || jrNorm(it.program) === jrNorm(pfN));
+  const pwcGen = !!(S.ui.pwModalBack && S.ui.pwcGenMode && S.activeSectionId === "evidence"), pwcNames = pwcGen ? new Set(pfProgramsList().map((q) => jrNorm(String(q.name || "").trim())).filter(Boolean)) : null;
+  const f = S.ui.evdForm, pfN = S.activeSectionId === "evidence" && S.ui.evdProg ? S.ui.evdProg : "", items = evdRepo().filter(evdCanSee).filter((it) => !pfN || jrNorm(it.program) === jrNorm(pfN)).filter((it) => !pwcGen || !pwcNames.has(jrNorm(it.program || "")));
   const pfBar = pfN ? `<div class="no-print pf-banner" style="margin-bottom:10px"><div><small>شواهد العمل / البرنامج</small><b>${esc(pfN)}</b></div><button type="button" class="pill-btn pill-primary" data-action="pw-ev-back">↩ رجوع للعمل</button><button type="button" class="pill-btn" data-action="pw-ev-all">عرض كل الشواهد</button></div>` : "";
   const retGoal = f && f.ret ? (() => { const gg = findById(((getCurrentReportEntry() || {}).sections || {}).goals ? (getCurrentReportEntry().sections.goals.data.goals || []) : [], f.ret.gid), oo = gg && (gg.operationalGoals || []).find((x) => x.id === f.ret.ogid); return oo ? `<div class="hint" style="background:${GRAY_BG};border-radius:10px;padding:8px 12px;margin-bottom:8px;">سيُربط الشاهد بالهدف: <b>${esc(oo.name)}</b> ويُحفظ في المستودع، ثم تعودين لصفحة الأهداف.</div>` : ""; })() : "";
   const form = f ? retGoal + evdFormHtml() : "";
@@ -20754,8 +20774,8 @@ function anMigSummary(r) {
 }
 function analysisGeneralHas(d) { return !!(d.generalOn || ["summary", "positiveResult", "positiveEvidence", "positiveInterpretation", "positiveImpact", "improvementResult", "improvementGapSize", "improvementWeaknessLocation", "improvementCauses", "improvementAction"].some((k) => String(d[k] || "").trim())); }
 function programAnalysesFormHtml(d) {
-  const pwcM = !!(S.ui.pwModalBack && S.ui.progFocus), pwcP = pwcM ? pfProgramsList().find((q) => q.id === S.ui.progFocus) : null;
-  const list = (d.programAnalyses || []).filter((a) => !pwcM || a.programId === S.ui.progFocus || (pwcP && a.programId === "n:" + String(pwcP.name || "").trim())), progs = rptProgramList();
+  const pwcM = !!(S.ui.pwModalBack && S.ui.progFocus), pwcG = !!(S.ui.pwModalBack && S.ui.pwcGenMode), pwcP = pwcM ? pfProgramsList().find((q) => q.id === S.ui.progFocus) : null;
+  const list = (d.programAnalyses || []).filter((a) => !pwcG).filter((a) => !pwcM || a.programId === S.ui.progFocus || (pwcP && a.programId === "n:" + String(pwcP.name || "").trim())), progs = rptProgramList();
   const key = (p) => p.id || ("n:" + String(p.name).trim());
   const hasGen = pwcM ? false : analysisGeneralHas(d);
   const all = (hasGen ? [{ id: "__general" }] : []).concat(list);
@@ -20787,7 +20807,7 @@ function programAnalysesFormHtml(d) {
   }).join("");
   const mItem = (k, t, sm, dis) => `<div ${dis ? "" : `data-action="an-add" data-k="${k}"`} style="padding:10px 14px;border-bottom:1px solid #f3e6ea;${dis ? "opacity:.5" : "cursor:pointer"}"><b style="font-size:13px">${t}</b><div style="font-size:11px;color:#8a7279">${sm}</div></div>`;
   const menu = S.ui.anMenu ? `<div style="position:absolute;inset-inline-end:0;top:100%;margin-top:6px;z-index:20;min-width:240px;border:1px solid #ead9de;border-radius:12px;background:#fff;box-shadow:0 6px 18px rgba(107,35,55,.14);overflow:hidden">${mItem("general", "تحليل عام للوحدة", hasGen ? "موجود بالفعل" : "نتائج لا ترتبط ببرنامج معيّن", hasGen)}${mItem("program", "تحليل لعمل أو برنامج", "يظهر داخل بطاقة ذلك البرنامج")}</div>` : "";
-  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #ead9de;padding-bottom:8px;margin:18px 0 10px"><div class="subhead" style="margin:0;border:0;padding:0">تحليل النتائج</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="position:relative">${pwcM ? pillBtn("إضافة تحليل لهذا العمل", { variant: "primary", icon: iconPlus(15, "#fff"), action: "pwc-an-add" }) : pillBtn("إضافة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-menu" }) + menu}</div>${pillBtn("إدخال من نص", { variant: "ghost", icon: iconLayers(15, ROSE), action: "bk-open", data: { arr: "programAnalyses" } })}</div></div><div class="hint" style="margin:0 0 8px">أضيفي تحليلًا عامًا للوحدة، أو تحليلًا لعمل أو برنامج بعينه فيظهر داخل بطاقته في التقرير. وتحليل الاستبانة المربوطة ببرنامج يُضاف هنا تلقائيًا.</div>${bkPanelHtml("programAnalyses")}${items}`;
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #ead9de;padding-bottom:8px;margin:18px 0 10px"><div class="subhead" style="margin:0;border:0;padding:0">تحليل النتائج</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="position:relative">${pwcG ? (hasGen ? "" : pillBtn("إضافة تحليل عام للوحدة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-add", data: { k: "general" } })) : pwcM ? pillBtn("إضافة تحليل لهذا العمل", { variant: "primary", icon: iconPlus(15, "#fff"), action: "pwc-an-add" }) : pillBtn("إضافة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-menu" }) + menu}</div>${pillBtn("إدخال من نص", { variant: "ghost", icon: iconLayers(15, ROSE), action: "bk-open", data: { arr: "programAnalyses" } })}</div></div><div class="hint" style="margin:0 0 8px">أضيفي تحليلًا عامًا للوحدة، أو تحليلًا لعمل أو برنامج بعينه فيظهر داخل بطاقته في التقرير. وتحليل الاستبانة المربوطة ببرنامج يُضاف هنا تلقائيًا.</div>${bkPanelHtml("programAnalyses")}${items}`;
 }
 function cmpSecOn() { try { return SECTIONS.some((x) => x.id === "comparisons"); } catch (e) { return false; } }
 function comparisonsSectionHtml(d) {
@@ -20806,6 +20826,7 @@ function comparisonsSectionHtml(d) {
 /* ---- تحليل النتائج ---- */
 function analysisSectionHtml(d) {
   if (S.ui.pwModalBack && S.ui.progFocus) return programAnalysesFormHtml(d);
+  if (S.ui.pwModalBack && S.ui.pwcGenMode) return programAnalysesFormHtml(d) + (cmpSecOn() ? "" : `<div class="subhead">المقارنة بالفترة السابقة</div>` + comparisonsSectionHtml(d));
   const comparisons = d.comparisons || [];
   // حقول المقارنة نفسها صارت مُدارة من محرك الحقول العام (SECTION_FIELD_SCHEMAS.
   // analysisComparisons)، فتقدرين تضيفين/تعدّلين/ترتّبين حقولها من "إدارة حقول
@@ -27535,7 +27556,7 @@ function handleReportEditorAction(action, ds) {
     case "select-section": autoSaveFlush(); if (secForwardBlocked(ds.section)) return true; openSection(ds.section); return true;
     case "close-section": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
-      if (S.ui) { S.ui.pwModalBack = false; S.ui.pwEdit = null; S.ui.pwMiss = null; }
+      if (S.ui) { S.ui.pwModalBack = false; S.ui.pwcGenMode = false; S.ui.pwEdit = null; S.ui.pwMiss = null; }
       // Autosave current progress as a draft (without changing completed flag), then
       // go back to this unit's report list ("تقاريري") — there's no phase-overview
       // screen to return to anymore.
@@ -27739,7 +27760,7 @@ function handleReportEditorAction(action, ds) {
       const nm = String(p.name || "").trim(); if (!nm) { alert("اكتبي «اسم العمل» أولًا"); S.ui.pwEdit = p.id; render(); return true; }
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
-      S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.pwModalBack = true; S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {};
+      S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.pwModalBack = true; S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {}; S.ui.pwcGenMode = false;
       if (ds.k === "ev") {
         S.ui.progFocus = null; S.ui.evdProg = nm; S.ui.evdBackPid = p.id; S.ui.evdForm = null;
         if (!evdProgCount(nm)) { S.ui.evdForm = evdNewForm(null); S.ui.evdForm.program = nm; }
@@ -27761,10 +27782,20 @@ function handleReportEditorAction(action, ds) {
       return true;
     }
     case "pwc-an-add": { if (!S.ui.progFocus) return true; const al = getItemList("programAnalyses"), a = { ...EMPTY_ITEM_FACTORY.programAnalyses(), programId: S.ui.progFocus }; al.push(a); S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {}; S.ui.expandedRepeatItem.analyses = a.id; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
+    case "pwc-gen": {
+      clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
+      if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
+      S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.progFocus = null; S.ui.evdProg = ""; S.ui.evdForm = null; S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {};
+      const sec = ds.k === "tl" ? "tools" : ds.k === "an" ? "analysis" : "evidence";
+      openSection(sec); S.ui.pwModalBack = true; S.ui.pwcGenMode = true;
+      if (sec === "analysis" && S.sectionDraft && analysisGeneralHas(S.sectionDraft)) S.ui.expandedRepeatItem.analyses = "__general";
+      if (sec === "tools") S.ui.expandedRepeatItem.tools = null;
+      render(); window.scrollTo(0, 0); return true;
+    }
     case "pwc-back": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
-      S.ui.pwModalBack = false; S.ui.progFocus = null; S.ui.evdProg = ""; S.ui.evdForm = null; S.ui.evdBackPid = null;
+      S.ui.pwModalBack = false; S.ui.progFocus = null; S.ui.evdProg = ""; S.ui.evdForm = null; S.ui.evdBackPid = null; S.ui.pwcGenMode = false;
       S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {}; S.ui.expandedRepeatItem.programs = null;
       openSection("programs"); window.scrollTo(0, 0); return true;
     }

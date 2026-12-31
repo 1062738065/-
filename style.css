@@ -2744,3 +2744,28 @@ html body table.smc-t td:first-child,html body table.smc-t th:first-child{text-a
 .pwc-mic{width:30px;height:30px;border-radius:9px;background:#f8f3f4;color:#a07f89;display:flex;align-items:center;justify-content:center}
 @media (max-width:600px){.pwc-grid{grid-template-columns:1fr}.pwc-ov{padding:10px 6px}.pwc-mb{padding:8px 12px 14px}}
 .pwc-ov [data-action="pw-ev-all"],.pwc-ov [data-action="pw-ev-back"],.pwc-ov [data-action="pf-all"]{display:none!important}
+.pwc-gen{background:linear-gradient(180deg,#fdfafb,#fff)}
+.pwc-gic{width:36px;height:36px;border-radius:11px;background:#f6eef1;color:#a07f89;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pwc-gstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}
+.pwc-gstats div{background:#faf6f7;border-radius:12px;padding:8px 4px;text-align:center}
+.pwc-gstats b{display:block;font-size:18px;font-weight:700;color:#4a3a42;line-height:1.3}
+.pwc-gstats span{font-size:11px;color:#aa9aa0}
+.pwc-act span{white-space:nowrap}.pwc-act{gap:4px;padding:10px 2px}
+/* b648: شريط الأزرار أوضح */
+.pwc-acts{gap:6px;padding:8px;border-top:1px solid #f1e8eb;background:#faf6f7}
+.pwc-act{background:#fff;border:1px solid #ead9de;border-radius:11px;padding:9px 4px;font-size:13px;font-weight:600;color:#4a3a42}
+.pwc-act+.pwc-act{border-inline-start:1px solid #ead9de}
+.pwc-act svg{color:#8a4a5c}
+.pwc-act:hover{background:#fbf3f5;border-color:#d8bfc6;color:#3a2e35}
+.pwc-act.need{border-style:dashed;border-color:#dcc08a}
+.pwc-need{width:7px;height:7px}
+.pwc-act em{flex-shrink:0}
+/* b649: ترتيب موحّد للبطاقات */
+.pwc-grid{align-items:stretch}
+.pwc-card{height:100%}
+.pwc-body{display:flex;flex-direction:column}
+.pwc-big{margin-top:14px}
+.pwc-type{min-height:20px}
+.pwc-note{order:3}
+.pwc-acts{grid-template-columns:1fr 1.25fr 1fr}
+.pwc-act{font-size:12.5px;min-height:42px}
