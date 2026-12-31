@@ -2769,3 +2769,41 @@ html body table.smc-t td:first-child,html body table.smc-t th:first-child{text-a
 .pwc-note{order:3}
 .pwc-acts{grid-template-columns:1fr 1.25fr 1fr}
 .pwc-act{font-size:12.5px;min-height:42px}
+/* b651: مراجعة العمل كامل */
+.pwc-review{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border:0;border-top:1px solid #f1e8eb;background:#fff;padding:9px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;color:#8a4a5c}
+.pwc-review:hover{background:#fbf5f7}
+.pwc-review:disabled{cursor:default}
+.pwc-rsec{border:1px solid #efe5e8;border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff}
+.pwc-rsec.miss{border-style:dashed;border-color:#dcc08a;background:#fffdf8}
+.pwc-rh{display:flex;align-items:center;gap:7px;margin-bottom:8px;color:#8a4a5c;flex-wrap:wrap}
+.pwc-rh b{color:#3a2e35;font-size:14.5px}
+.pwc-rn{font-size:11px;font-weight:700;color:#5f9a7d;background:#edf6f1;border-radius:999px;padding:0 8px;line-height:19px}
+.pwc-rmiss{font-size:11px;color:#a07a2c;background:#fbf1dc;border-radius:999px;padding:0 8px;line-height:19px}
+.pwc-kv{display:grid;grid-template-columns:minmax(110px,32%) 1fr;gap:0;font-size:13px}
+.pwc-kv .k{color:#9c8b92;padding:6px 0;border-bottom:1px solid #f5eff1}
+.pwc-kv .v{color:#3a2e35;padding:6px 0;border-bottom:1px solid #f5eff1;white-space:pre-wrap}
+.pwc-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.pwc-tbl th{background:#faf5f6;color:#8b7e84;font-weight:600;padding:6px;text-align:center}
+.pwc-tbl td{padding:6px;text-align:center;border-bottom:1px solid #f5eff1}
+.pwc-tbl td:first-child{text-align:start}
+.pwc-sub+.pwc-sub{margin-top:10px;padding-top:8px;border-top:1px dashed #eee3e6}
+.pwc-subh{font-weight:700;font-size:13px;color:#5a4650;margin-bottom:2px}
+.pwc-evs{display:flex;flex-direction:column;gap:6px}
+.pwc-ev{display:flex;align-items:center;gap:10px;border:1px solid #f1e8eb;border-radius:12px;padding:8px 10px;color:#a07f89}
+.pwc-ev div{flex:1;min-width:0}.pwc-ev b{display:block;color:#3a2e35;font-size:13px}.pwc-ev span{font-size:11.5px;color:#9c8b92}
+.pwc-ev a{font-size:12px;font-weight:600;color:#8a4a5c;text-decoration:none}
+@media print{body.pwc-printing>*:not(#app):not(.app){display:none}body.pwc-printing .pwc-ov{position:static;background:none;padding:0;overflow:visible}body.pwc-printing .pwc-md{box-shadow:none;width:100%}body.pwc-printing .pwc-mf,body.pwc-printing .pwc-x,body.pwc-printing .pwc-rh .pill-btn{display:none!important}}
+.pwc-act{overflow:visible}
+.pwc-act em{position:absolute;top:-7px;inset-inline-start:-5px;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0 5px;background:#5f9a7d;color:#fff;font-size:10.5px;line-height:1;border:2px solid #faf6f7;box-sizing:content-box}
+.pwc-acts{padding-top:12px}
+/* b651: القياس والتحليل */
+.pwc-acts.pwc-acts2{grid-template-columns:1.7fr 1fr}
+.pwc-ma{flex-direction:column;gap:2px;padding:7px 4px}
+.pwc-mal{display:flex;align-items:center;gap:5px}
+.pwc-mtag{display:flex;align-items:center;gap:4px;font-size:10.5px;font-weight:500;color:#7f9c8b}
+.pwc-ma.need .pwc-mtag{color:#a08040}
+.pwc-tool{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;text-align:start;border:1px solid #efe5e8;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;font:inherit;color:#8a4a5c}
+.pwc-tool:hover{background:#fbf5f7;border-color:#e3d2d7}
+.pwc-tool b{color:#3a2e35;font-size:13.5px}
+.pwc-fill{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:10px 12px;background:#faf6f7;border-radius:12px}
+.pwc-ansec>.subhead:first-child{margin-top:0}
