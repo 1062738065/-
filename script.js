@@ -505,6 +505,7 @@ const SECTION_FIELD_SCHEMAS = {
       { id: "evidenceType", type: "expandableSelect", label: "أدلة تحقق الهدف", required: false, baseOptions: EVIDENCE_TYPES, customKey: "customEvidenceTypes", otherLabel: "أخرى", placeholder: "اختاري نوع الدليل" },
       { id: "evidenceAnswer", type: "text", label: "إجابة الدليل", required: false, placeholder: "" },
       { id: "explanation", type: "textarea", label: "تفسير مستوى التحقق", placeholder: "اشرحي سبب هذا المستوى من التحقق (٣٠٠ حرف كحد أقصى)" },
+      { id: "notes", type: "textarea", label: "ملاحظات", required: false, placeholder: "ملاحظة على هذا الهدف تطلع معه في التقرير" }, /* b682 */
     ],
   },
   // "البيانات الأساسية" و"المراجعة النهائية" قسمان بمثيل واحد لكل تقرير (لا قائمة
@@ -1475,6 +1476,13 @@ function pwcMaToolsHtml() {
 }
 /* b669: ملاحظات لكل بند بدل ملاحظات القسم كامل (مثل الأعمال والبرامج) */
 const ITEM_NOTES_ARRS = ["challenges", "opportunities", "initiatives", "impactStories", "strengths", "recommendations", "mainTasks", "tools"];
+/* b682: نقل ملاحظة القسم القديمة لبند (هدف/مؤشر) */
+function itnOldNotesAnyHtml(d, opts, kind, lbl) {
+  if (!String(d.notes || "").trim()) return "";
+  return `<div class="itn-old"><div class="itn-oh">${iconLayers(14, "#a07a2c")}<b>فيه ملاحظة مكتوبة على القسم كامل من قبل</b></div>
+    ${opts.length ? `<div class="itn-om"><span>انقليها إلى:</span><select class="input" id="itn-any-dst">${opts.map((o) => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("")}</select><button type="button" class="pill-btn" data-action="itn-move-any" data-k="${kind}">نقل</button></div>` : `<div class="hint" style="margin:6px 0 0">أضيفي ${lbl} أول، وبعدها تقدرين تنقلينها له.</div>`}
+    <div class="hint" style="margin:6px 0 0">الملاحظات صارت لكل ${lbl}. النقل يحطها في ملاحظة ال${lbl} اللي تختارينه، وما ينحذف منها شيء.</div><div style="margin-top:8px">${notesFieldHtml(d)}</div></div>`;
+}
 function itnOldNotesHtml(schema, d, items) {
   if (!String(d.notes || "").trim()) return "";
   const lbl = (it, i) => { const f0 = (schema.fields || [])[0]; const t = f0 ? String(it[f0.id] || "").trim() : ""; return `${schema.itemLabel} ${i + 1}${t ? " — " + t : ""}`; };
@@ -11734,7 +11742,7 @@ function indVizTable(groups, mode) {
     const its = g.items, span = its.length;
     its.forEach((it, k) => {
       const c = it.cur, r0 = it.row, ln = (t, v) => { v = Array.isArray(v) ? v.join("، ") : v; return v ? `<div><b>${t}:</b> ${esc(String(v))}</div>` : ""; };
-      const act = ln("السبب", r0.deviationReason) + ln("الإجراء", r0.correctiveAction) + ln("المسؤولة", r0.responsiblePerson) + ln("الإغلاق", r0.closureDate) + ln("الدعم", r0.requiredSupport);
+      const act = ln("السبب", r0.deviationReason) + ln("الإجراء", r0.correctiveAction) + ln("المسؤولة", r0.responsiblePerson) + ln("الإغلاق", r0.closureDate) + ln("الدعم", r0.requiredSupport) + ln("ملاحظات", r0.notes);
       let dev = ""; if (c.ac != null && c.tg != null) { const dv = Math.round((c.ac - c.tg) * 100) / 100, pc = c.tg ? Math.round(dv / c.tg * 100) : null; dev = `<div class="kpi-dev">${dv === 0 ? "لا انحراف" : (dv > 0 ? "+" : "−") + Math.abs(dv) + (pc != null ? " (" + (dv > 0 ? "+" : "−") + Math.abs(pc) + "٪)" : "")}</div>`; }
       const p = c.p == null ? null : Math.round(Math.min(1, Math.max(0, c.st.ratio)) * 100);
       const first = k === 0;
@@ -18214,8 +18222,8 @@ function ogSetActual(gid, ogid, lid, v) {
   persistSection("kpi", { ...kd, indicators: inds }, ks.status === "completed" ? "completed" : "draft");
   autoSaveSchedule(); render();
 }
-function ogLinksHtml(gid, og) {
-  const rep = getCurrentReportEntry(); const links = og.evidenceLinks || [];
+function ogLinksHtml(gid, og, only) {
+  const rep = getCurrentReportEntry(); const links = (og.evidenceLinks || []).filter((l) => !only || (only === "prog" ? l.kind === "prog" : l.kind !== "prog"));
   const att = `data-gid="${esc(gid)}" data-ogid="${esc(og.id)}"`;
   const rows = links.map((ln) => {
     const r = ogResolveLink(rep, ln), lat = `${att} data-lid="${esc(ln.id)}"`;
@@ -19038,7 +19046,8 @@ function bkSchema(arr) {
     { id: "actual", type: "number", label: "القيمة الفعلية" },
     { id: "deviationReason", type: "text", label: "سبب الانحراف" },
     { id: "correctiveAction", type: "text", label: "الإجراء التصحيحي" },
-    { id: "responsiblePerson", type: "text", label: "المسؤولة" }] };
+    { id: "responsiblePerson", type: "text", label: "المسؤولة" },
+    { id: "target", type: "number", label: "المستهدف (للمؤشر الجديد بس)" }] };
   /* b346: إدخال بطاقات «تحليل النتائج» من نص — العمل/البرنامج أولًا (فارغ = التحليل العام للوحدة) */
   if (arr === "programAnalyses") return { arrayKey: "programAnalyses", itemLabel: "التحليل", fields: [
       { id: "programId", type: "select", label: "العمل أو البرنامج (فارغ = التحليل العام)", options: rptProgramList().map((p) => String(p.name).trim()) },
@@ -19062,6 +19071,11 @@ function bkFields(schema) {
 }
 const AN_TXT_KEYS = ["summary", "positiveResult", "positiveEvidence", "positiveInterpretation", "positiveImpact", "improvementResult", "improvementGapSize", "improvementWeaknessLocation", "improvementCauses", "improvementAction"];
 function bkNum(v) { return String(v).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[٫,]/g, ".").trim(); }
+/* b682: «إدخال من نص» للأهداف والمؤشرات يتسامح مع الفروق ويقبل الجديد */
+function bkNorm(v) { return String(v || "").trim().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/[«»"'.,،؛:]/g, " ").replace(/(^|\s)(و?)ال/g, "$1$2").replace(/\s+/g, " ").trim(); }
+function bkMatch(list, raw) { const n = bkNorm(raw); return list.find((x) => x === raw) || list.find((x) => bkNorm(x) === n) || null; }
+function bkNear(list, raw) { const w = bkNorm(raw).split(" ").filter((t) => t.length > 2); return list.map((x) => ({ x, s: w.filter((t) => bkNorm(x).indexOf(t) !== -1).length })).filter((o) => o.s).sort((a, b) => b.s - a.s).slice(0, 4).map((o) => o.x); }
+function bkNamesHint(list, raw) { const near = bkNear(list, raw), show = near.length ? near : list.slice(0, 5); return show.length ? ` — الأسماء الصحيحة${near.length ? " القريبة" : ""}: ${show.map((x) => "«" + x + "»").join("، ")}` : ""; }
 function bkParse(arr, text) {
   const schema = bkSchema(arr); if (!schema) return null;
   const fields = bkFields(schema), existing = (getItemList(arr) || []).length;
@@ -19071,11 +19085,16 @@ function bkParse(arr, text) {
       const raw = parts[i] || ""; if (!raw) { if (f.required) errs.push(`«${f.label}» ناقص`); return; }
       if (f.type === "multi") {
         const allowed = (S.goalsDefinitions.operational && S.goalsDefinitions.operational.length ? operationalGoalsFor() : OPERATIONAL_GOALS_FALLBACK);
-        const names = raw.split(/[؛;]/).map((x) => x.trim()).filter(Boolean);
-        const bad = names.filter((n) => !allowed.includes(n));
-        if (bad.length) errs.push(`هدف تشغيلي غير موجود في القائمة: «${bad.join("، ")}»`);
-        else item.operationalGoals = names.map((name) => ({ id: uid("og"), name, level: "", percentage: "", evidenceType: "", evidenceAnswer: "", explanation: "" }));
+        const names = raw.split(/[؛;]/).map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean);
+        const canAdd = typeof goalAddFromReportOn === "function" && goalAddFromReportOn(), ogs = [], bad = [];
+        names.forEach((n) => { const hit = bkMatch(allowed, n); if (hit) ogs.push({ name: hit }); else if (canAdd) ogs.push({ name: n, __new: true }); else bad.push(n); });
+        if (bad.length) errs.push(`هدف تشغيلي غير موجود في القائمة: «${bad.join("، ")}»${bkNamesHint(allowed, bad[0])}`);
+        else { item.operationalGoals = ogs.map((o) => ({ id: uid("og"), name: o.name, level: "", percentage: "", evidenceType: "", evidenceAnswer: "", explanation: "", ...(o.__new ? { __new: true } : {}) })); if (ogs.some((o) => o.__new)) item.__note = "هدف جديد ينضاف للقائمة ويرتبط بوحدتك: " + ogs.filter((o) => o.__new).map((o) => "«" + o.name + "»").join("، "); }
       } else if (f.type === "number") { const n = bkNum(raw); if (n === "" || isNaN(Number(n))) errs.push(`«${f.label}» لازم رقم`); else item[f.id] = n; }
+      else if (arr === "indicators" && f.id === "name") {
+        const opts = (S.indicatorDefinitions || []).map((x) => x.name), hit = bkMatch(opts, raw);
+        if (hit) item.name = hit; else { item.name = raw.replace(/\s+/g, " "); item.__newInd = true; }
+      }
       else if (f.type === "select" || f.type === "radio" || f.type === "expandableSelect") {
         const opts = (f.options || f.baseOptions || []).map((o) => (typeof o === "string" ? o : o.label || o.value));
         const hit = opts.find((o) => o === raw) || opts.find((o) => o.includes(raw) || raw.includes(o));
@@ -19085,6 +19104,12 @@ function bkParse(arr, text) {
       } else item[f.id] = raw;
     });
     if (parts.length > fields.length) errs.push("حقول زائدة عن المطلوب");
+    if (arr === "indicators" && item.__newInd) {
+      const opts = (S.indicatorDefinitions || []).map((x) => x.name);
+      if (!indAddFromReportOn()) errs.push(`مؤشر غير موجود في القائمة: «${item.name}»${bkNamesHint(opts, item.name)}`);
+      else if (item.target === "" || item.target == null) errs.push(`مؤشر جديد «${item.name}» — اكتبي مستهدفه في آخر خانة${bkNamesHint(opts, item.name) ? " (أو استخدمي اسم من القائمة" + bkNamesHint(opts, item.name) + ")" : ""}`);
+      else item.__note = "مؤشر جديد ينضاف للقائمة ويرتبط بوحدتك";
+    }
     if (arr === "programAnalyses") {
       if (item.programId) { const p = rptProgramList().find((x) => String(x.name).trim() === item.programId); item.programId = p ? (p.id || ("n:" + String(p.name).trim())) : ""; }
       else item.__general = true;
@@ -19099,12 +19124,30 @@ function bkParse(arr, text) {
   const room = schema.maxItems != null ? Math.max(0, schema.maxItems - existing) : Infinity;
   return { schema, fields, rows, room };
 }
+function bkEnsureOg(name) {
+  const list = (S.goalsDefinitions && S.goalsDefinitions.operational) || [], hit = list.find((g) => bkNorm(g.name) === bkNorm(name));
+  if (hit) { try { const sc = scopeOf("og", hit.id); if (sc.length && S.currentUnitId && !sc.includes(S.currentUnitId)) scopeSet("og", hit.id, [...sc, S.currentUnitId]); } catch (e) {} return hit.name; }
+  const ng = { id: uid("og"), name, parentId: "" };
+  S.goalsDefinitions = { ...S.goalsDefinitions, operational: [...list, ng] };
+  try { dataStore.saveGoalsDefinitions(S.goalsDefinitions); } catch (e) {}
+  try { if (S.currentUnitId) scopeSet("og", ng.id, [S.currentUnitId]); } catch (e) {}
+  if (S.currentUnitId && !S.isAdmin) { const ou = S.currentUnitId; try { saveSiteTheme((th) => ({ ogAddedBy: { ...((th || {}).ogAddedBy || {}), [ng.id]: { unit: ou, at: Date.now() } } })); } catch (e) {} }
+  return name;
+}
+function bkEnsureInd(name, target) {
+  if ((S.indicatorDefinitions || []).some((d) => bkNorm(d.name) === bkNorm(name))) return;
+  const nid = uid("ind");
+  S.indicatorDefinitions = [...(S.indicatorDefinitions || []), { id: nid, name, category: "", direction: "", nature: "", frequency: "", unit: "", target: String(target), dataSource: "", calculationMethod: "" }];
+  try { dataStore.saveIndicatorDefinitions(S.indicatorDefinitions); } catch (e) {}
+  const ou = S.currentUnitId;
+  if (!S.isAdmin && ou) { try { saveSiteTheme((th) => { const sc = { ind: { ...(((th || {}).itemScopes || {}).ind || {}) }, og: { ...(((th || {}).itemScopes || {}).og || {}) } }; sc.ind[nid] = [ou]; return { itemScopes: sc, indAddedBy: { ...((th || {}).indAddedBy || {}), [nid]: { unit: ou, at: Date.now() } } }; }); } catch (e) {} }
+}
 function bkPanelHtml(arr) {
   const b = (S.ui.bulk || {}); if (b.arr !== arr) return "";
   const schema = bkSchema(arr); if (!schema) return "";
   const fields = bkFields(schema), pv = b.preview;
   const order = fields.map((f, i) => `<span style="white-space:nowrap;">${i + 1}) ${esc(f.label)}${f.required ? " *" : ""}</span>`).join(" &nbsp;|&nbsp; ");
-  const pvHtml = pv ? `<div style="margin-top:14px;">${pv.rows.map((r, i) => `<div style="padding:10px 12px;margin-bottom:8px;border-radius:10px;border:1px solid ${r.errs.length ? "#e7b4b4" : "#b9dcc4"};background:${r.errs.length ? "#fdf2f2" : "#f1faf4"};font-size:13px;line-height:1.8;"><div style="font-weight:700;">${i + 1}. ${esc(r.line.slice(0, 90))}</div>${r.errs.length ? `<div style="color:#b03030;">يحتاج تصحيح: ${esc(r.errs.join("، "))}</div>` : `<div style="color:#1f7a45;">جاهز للإضافة</div>`}</div>`).join("")}</div>` : "";
+  const pvHtml = pv ? `<div style="margin-top:14px;">${pv.rows.map((r, i) => `<div style="padding:10px 12px;margin-bottom:8px;border-radius:10px;border:1px solid ${r.errs.length ? "#e7b4b4" : "#b9dcc4"};background:${r.errs.length ? "#fdf2f2" : "#f1faf4"};font-size:13px;line-height:1.8;"><div style="font-weight:700;">${i + 1}. ${esc(r.line.slice(0, 90))}</div>${r.errs.length ? `<div style="color:#b03030;">يحتاج تصحيح: ${esc(r.errs.join("، "))}</div>` : `<div style="color:#1f7a45;">جاهز للإضافة${r.item && r.item.__note ? ` — <b>${esc(r.item.__note)}</b>` : ""}</div>`}</div>`).join("")}</div>` : "";
   const ok = pv ? pv.rows.filter((r) => !r.errs.length).length : 0;
   const optsHtml = fields.some((f) => f.options || f.baseOptions) ? `<details style="margin:10px 0 0;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--rose);">الخيارات المسموحة</summary>${fields.map((f, i) => (f.options || f.baseOptions) ? `<div class="hint" style="margin-top:6px;"><b>${i + 1}. ${esc(f.label)}:</b> ${esc((f.options || f.baseOptions).map((x) => (typeof x === "string" ? x : x.label || x.value)).join(" ، "))}</div>` : "").join("")}</details>` : "";
   return `<div id="bk-panel" class="repeat-item" style="margin-top:14px;">
@@ -19847,6 +19890,7 @@ function indicatorCardHtml(row, index, def, report, isOpen, d) {
         ${fieldWrap("مقدار الانحراف", readonlyBox(deviation != null ? deviation : "—"))}
         ${renderSchemaFieldsHtml(SECTION_FIELD_SCHEMAS.kpiDeviation.fields, "indicators", row.id, row, d || S.sectionDraft || {})}
       ` : ""}
+      <div class="itn">${fieldWrap("ملاحظات (اختياري)", txt("indicators", row.id, "notes", row.notes, "ملاحظة على هذا المؤشر تطلع معه في التقرير", 50))}</div>
     </div>` : ""}
   </div>`;
 }
@@ -19887,7 +19931,7 @@ function kpiSectionHtml(d, report) {
       <span class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;">${pillBtn("إضافة مؤشر", { icon: iconPlus(15, "#fff"), action: "add-indicator" })}</span>
     </div>
     ${rows}
-    ${notesFieldHtml(d)}`;
+    ${itnOldNotesAnyHtml(d, (d.indicators || []).filter((r) => r && r.name).map((r) => ({ v: r.id, t: r.name })), "ind", "مؤشر")}`;
 }
 
 /* ---- الأهداف والمستهدفات ---- */
@@ -20041,8 +20085,12 @@ function ogEvidenceAreaHtml(g, og) {
   const legacy = (og.evidenceAnswer && !og.evMigrated && String(og.evidenceAnswer).trim() && !(og.evidenceLinks || []).some((l) => l.kind === "repo")) ? `<div style="padding:8px 10px;border:1px dashed ${BORDER};border-radius:10px;margin-top:6px;display:flex;align-items:center;gap:8px;"><span style="font-size:10.5px;background:${GRAY_BG};border-radius:999px;padding:2px 9px;">${esc(og.evidenceType || "دليل سابق")}</span><span style="flex:1;font-size:12.5px;">${/^https?:\/\//i.test(String(og.evidenceAnswer || "").trim()) ? `<a href="${esc(String(og.evidenceAnswer).trim())}" target="_blank" rel="noopener noreferrer" style="color:${ROSE};font-weight:800;text-decoration:underline;">${esc(og.evidenceAnswer)} ↗</a>` : esc(og.evidenceAnswer || "")}</span><button type="button" class="icon-btn" style="width:28px;height:28px;" data-action="og-evd-legacy-clear" ${att}>${iconX(13, DANGER)}</button></div>` : "";
   const nEv = (og.evidenceLinks || []).length + (legacy ? 1 : 0);
   const chips = `<div style="margin:0 0 8px;"><select class="input" style="max-width:260px;padding:7px 10px;font-size:13px;" data-action="og-evt" data-ogid="${esc(og.id)}"><option value="">اختاري نوع الدليل</option>${ogEvTypes().map((t) => `<option value="${esc(t)}" ${t === type ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+  /* b682: «اختاري العمل» تحت «اختاري نوع الدليل» — يربط العمل بالهدف (og.programIds) فتطلع بطاقته «عمل منفذ» */
+  let progsAll = []; try { progsAll = rptProgramList(rep); } catch (e) {}
+  const onP = Array.isArray(og.programIds) ? og.programIds : [], freeP = progsAll.filter((p) => p && p.id && onP.indexOf(p.id) === -1);
+  const progSel = `<div class="og-progsel">${progsAll.length ? (freeP.length ? `<select class="input" data-action="og-prog-pick" ${att}><option value="">اختاري العمل</option>${freeP.map((p) => `<option value="${esc(p.id)}">${esc(String(p.name).trim())}</option>`).join("")}</select>` : `<div class="hint" style="margin:0">كل أعمال التقرير مربوطة بهذا الهدف.</div>`) : `<div class="hint" style="margin:0">ما فيه أعمال في «الأعمال والبرامج» بعد.</div>`}</div>`;
   const nHid = (og.autoHide || []).length, autoNote = `<div class="hint" style="margin:0 0 6px;">المؤشرات والأعمال المربوطة بالهدف وشواهدها تنضاف هنا تلقائيًا.${nHid ? ` <button type="button" data-action="og-auto-reset" data-gid="${esc(g.id)}" data-ogid="${esc(og.id)}" style="background:none;border:0;padding:0;cursor:pointer;color:${ROSE};font-weight:700;font-family:inherit;font-size:inherit;text-decoration:underline;">إرجاع ${nHid} دليل تلقائي محذوف</button>` : ""}</div>`;
-  return `<div style="margin-bottom:10px;"><div class="og-sec">أدلة تحقق الهدف <em>${nEv}</em></div>${autoNote}${chips}${type ? fieldWrap("إجابة الدليل — " + type, body) : ""}${ogLinksHtml(g.id, og)}${legacy}${type ? "" : ((og.evidenceLinks || []).length || legacy ? "" : `<div class="hint">اختاري نوع الدليل لإضافة دليل. ويمكن إضافة أكثر من دليل.</div>`)}</div>`;
+  return `<div style="margin-bottom:10px;"><div class="og-sec">أدلة تحقق الهدف <em>${nEv}</em></div>${autoNote}${chips}${type ? fieldWrap("إجابة الدليل — " + type, body) : ""}${ogLinksHtml(g.id, og, "nonprog")}${progSel}${ogLinksHtml(g.id, og, "prog")}${legacy}${type ? "" : ((og.evidenceLinks || []).length || legacy ? "" : `<div class="hint">اختاري نوع الدليل لإضافة دليل. ويمكن إضافة أكثر من دليل.</div>`)}</div>`;
 }
 
 /* ===== مستودع الشواهد المركزي =====
@@ -20506,7 +20554,7 @@ function goalsSectionHtml(d) {
       return `<div class="og-block og-card og-side open"><div class="og-main">${head2}<div class="og-body">
         ${ogEvidenceAreaHtml(g, og)}
         ${renderSchemaFieldHtml(explanationField, "goals", g.id, og.explanation, undefined, og, "operationalGoals", og.id) + `<div class="char-count">${(og.explanation || "").length} / 300</div>`}
-        ${ogProgsFieldHtml(g, og)}
+        ${renderSchemaFieldHtml({ id: "notes", type: "textarea", label: "ملاحظات (اختياري)", placeholder: "ملاحظة على هذا الهدف تطلع معه في التقرير" }, "goals", g.id, og.notes, undefined, og, "operationalGoals", og.id)}
       </div></div>${aside}</div>`;
     }).join("");
     return `<div class="repeat-item">
@@ -20519,7 +20567,7 @@ function goalsSectionHtml(d) {
   return `
     <div style="margin-bottom:14px;">${pillBtn("إضافة هدف", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-goal" })}</div>
     ${goalsHtml}
-    ${notesFieldHtml(d)}`;
+    ${itnOldNotesAnyHtml(d, (d.goals || []).flatMap((g) => (g.operationalGoals || []).filter((og) => og && og.name).map((og) => ({ v: g.id + "|" + og.id, t: og.name }))), "og", "هدف")}`;
 }
 
 // الأهداف التشغيلية التابعة للهدف الاستراتيجي المختار (+ غير المربوطة بأي هدف).
@@ -24103,7 +24151,7 @@ function giGoalsHtml(ents) {
   const chart = giColsSvg(rows.map((r) => ({ name: r.nm, sub: multi ? (cnt[r.nm] > 1 ? "مشترك · " : "") + (r.unit.name || "") : "", vals: [r.t, r.v], cols: [TG, lvC(r)], lbl: [r.t != null ? r.t + "%" : "", r.v != null ? r.v + "%" : ""] })), [["المستهدف", TG], ["المتحقق (لونه حسب مستوى التحقق)", "var(--rpt-burgundy,#6b2337)"]]);
   const P = (v) => (v == null ? "—" : arabicDigits(v) + "٪");
   const H = ["الهدف"].concat(multi ? ["الوحدة"] : [], ["الهدف الاستراتيجي", "المستهدف", "المتحقق", "نسبة التحقق", "مستوى التحقق", "أدلة التحقق", "تفسير مستوى التحقق"]);
-  const body = rows.map((r) => [esc(r.nm)].concat(multi ? [esc(r.unit.name || "") + (cnt[r.nm] > 1 ? " " + giPill("مشترك", "#7a5aa0") : "")] : [], [esc(r.og.strategicGoal || "—"), P(r.t), P(r.v), P(r.r), r.og.level ? giPill(r.og.level, lvC(r)) : "—", esc([r.og.evidenceType, r.og.evidenceAnswer].filter(Boolean).join(" — ") || "—"), esc(r.og.explanation || "—")]));
+  const body = rows.map((r) => [esc(r.nm)].concat(multi ? [esc(r.unit.name || "") + (cnt[r.nm] > 1 ? " " + giPill("مشترك", "#7a5aa0") : "")] : [], [esc(r.og.strategicGoal || "—"), P(r.t), P(r.v), P(r.r), r.og.level ? giPill(r.og.level, lvC(r)) : "—", esc([r.og.evidenceType, r.og.evidenceAnswer].filter(Boolean).join(" — ") || "—"), esc(r.og.explanation || "—") + (String(r.og.notes || "").trim() ? `<div style="margin-top:4px"><b>ملاحظات:</b> ${esc(r.og.notes)}</div>` : "")]));
   return `<div class="gix">${chart}${reportTable(H, body)}</div>`;
 }
 function giIndHtml(list) {
@@ -25845,6 +25893,11 @@ function attachFormListeners() {
     }
     if (t0 && t0.dataset && t0.dataset.evf) { evdFormInput(t0, false); return; }
     if (t0 && t0.dataset && t0.dataset.action === "og-evt") { (S.ui.ogEvT || (S.ui.ogEvT = {}))[t0.dataset.ogid] = t0.value; render(); return; }
+    if (t0 && t0.dataset && t0.dataset.action === "og-prog-pick") {
+      const g = findById(getItemList("goals"), t0.dataset.gid), og = g && (g.operationalGoals || []).find((x) => x.id === t0.dataset.ogid);
+      if (og && t0.value) { const a = Array.isArray(og.programIds) ? og.programIds.slice() : []; if (a.indexOf(t0.value) === -1) a.push(t0.value); og.programIds = a; og.autoHide = (og.autoHide || []).filter((x) => x !== "prog:" + t0.value); try { ogAutoSync(getCurrentReportEntry(), og); } catch (e) {} if (typeof autoSaveSchedule === "function") autoSaveSchedule(); }
+      render(); return;
+    }
     if (t0 && t0.dataset && t0.dataset.action === "og-evd-pick") {
       const g = findById(getItemList("goals"), t0.dataset.gid), og = g && (g.operationalGoals || []).find((x) => x.id === t0.dataset.ogid);
       if (og && t0.value) { const [k, id] = t0.value.split(":");
@@ -28167,6 +28220,15 @@ function handleReportEditorAction(action, ds) {
       persistSection("goals", data, sec.status === "completed" ? "completed" : (sec.status || "draft"));
       render(); return true;
     }
+    case "itn-move-any": {
+      const sel = document.getElementById("itn-any-dst"), d0 = S.sectionDraft || {}; if (!sel || !sel.value || !String(d0.notes || "").trim()) return true;
+      let it = null;
+      if (ds.k === "og") { const [gid, ogid] = sel.value.split("|"); const g = (d0.goals || []).find((x) => x.id === gid); it = g && (g.operationalGoals || []).find((x) => x.id === ogid); }
+      else it = (d0.indicators || []).find((x) => x.id === sel.value);
+      if (!it) return true;
+      it.notes = String(it.notes || "").trim() ? it.notes + "\n" + d0.notes : d0.notes; d0.notes = "";
+      if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true;
+    }
     case "evn-move": { const sel = document.getElementById("evn-dst"), d0 = S.sectionDraft || {}; if (!sel || !sel.value || !String(d0.notes || "").trim()) return true; const a = Array.isArray(d0.evidenceNotes) ? d0.evidenceNotes : (d0.evidenceNotes = []); let x = a.find((q) => q && q.id === sel.value); if (!x) { x = { id: sel.value, notes: "" }; a.push(x); } x.notes = String(x.notes || "").trim() ? x.notes + "\n" + d0.notes : d0.notes; d0.notes = ""; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
     case "evn-open": S.ui.evnOpen = S.ui.evnOpen || {}; S.ui.evnOpen[ds.id] = true; render(); return true;
     case "pwc-add-dd": S.ui.pwcAddDd = S.ui.pwcAddDd === ds.arr ? null : ds.arr; render(); return true;
@@ -28567,7 +28629,9 @@ function handleReportEditorAction(action, ds) {
       const good = pv.rows.filter((r) => !r.errs.length).slice(0, pv.room);
       good.forEach((r) => {
         if (ds.arr === "programAnalyses" && r.item.__general) { const dd = S.sectionDraft; AN_TXT_KEYS.forEach((k) => { dd[k] = r.item[k] || ""; }); dd.generalOn = true; return; }
-        delete r.item.__general;
+        delete r.item.__general; delete r.item.__note;
+        if (ds.arr === "goals") (r.item.operationalGoals || []).forEach((og) => { if (og.__new) { delete og.__new; og.name = bkEnsureOg(og.name); } });
+        if (ds.arr === "indicators" && r.item.__newInd) { delete r.item.__newInd; bkEnsureInd(r.item.name, r.item.target); delete r.item.target; }
         if (S.ui.pwModalBack && S.ui.progFocus) { const fp = pfProgramsList().find((q) => q.id === S.ui.progFocus); if (fp && ds.arr === "tools") { r.item.relatedProgram = String(fp.name || "").trim(); r.item.linkKind = "work"; r.item.linkIds = [fp.id]; } if (fp && ds.arr === "programAnalyses" && !r.item.programId) r.item.programId = fp.id; }
         getItemList(ds.arr).push(r.item);
       });
@@ -28666,7 +28730,7 @@ function handleReportEditorAction(action, ds) {
     }
     case "og-evd-del": {
       const g = findById(getItemList("goals"), ds.gid), og = g && (g.operationalGoals || []).find((x) => x.id === ds.ogid);
-      if (og) { const ln_ = (og.evidenceLinks || []).find((l) => l.id === ds.lid); if (ln_ && ln_.auto) { const hk = ln_.kind + ":" + ln_.refId; og.autoHide = [...(og.autoHide || []).filter((x) => x !== hk), hk]; } og.evidenceLinks = (og.evidenceLinks || []).filter((l) => l.id !== ds.lid); }
+      if (og) { const ln_ = (og.evidenceLinks || []).find((l) => l.id === ds.lid); if (ln_ && ln_.kind === "prog") { og.programIds = (og.programIds || []).filter((x) => x !== ln_.refId); og.autoHide = (og.autoHide || []).filter((x) => x !== "prog:" + ln_.refId); if (typeof autoSaveSchedule === "function") autoSaveSchedule(); } else if (ln_ && ln_.auto) { const hk = ln_.kind + ":" + ln_.refId; og.autoHide = [...(og.autoHide || []).filter((x) => x !== hk), hk]; } og.evidenceLinks = (og.evidenceLinks || []).filter((l) => l.id !== ds.lid); }
       render(); return true;
     }
     case "og-auto-reset": {

@@ -3153,3 +3153,6 @@ button.pwc-fgc:hover{background:#f6ecef}
 /* b681: الهدف المطوي ببطاقة الدائرة */
 .gl-mini-wrap .og-mini{cursor:pointer;margin-top:10px}
 .gl-mini-wrap .og-mini:hover{box-shadow:0 4px 14px rgba(107,35,55,.10)}
+/* b682: «اختاري العمل» في أدلة الهدف */
+.og-progsel{margin:10px 0 0;max-width:260px}
+.og-progsel select{padding:7px 10px;font-size:13px}
