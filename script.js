@@ -794,7 +794,8 @@ function renderProgramFields(fields, itemId, item, d) {
     segs.push({ id: f.id, h });
   }
   const take = (id) => { const k = segs.findIndex((q) => q.id === id); return k >= 0 ? segs.splice(k, 1)[0].h : ""; };
-  let out = ["workType", "name", "goal", "targetGroup"].map(take).join("");
+  const tgH = take("targetGroup"); /* b653: الفئة المستهدفة تختفي لو فيه «ماذا نعدّ؟» (الفئة من جدوله) */
+  let out = ["workType", "name", "goal"].map(take).join("") + (progHasUnits(item) ? "" : tgH);
   out += pcItemStatsHtml(item, d);
   out += ["attendeesCount", "registeredCount", "attendanceRate"].map(take).join("");
   let pab = { btn: "", body: "" }; try { pab = paBlockHtml(item); } catch (e) {}
@@ -14164,8 +14165,8 @@ function pcDetEditorHtml(item) {
     const tot = d.rows.length ? `<div class="pc-nr pc-tot" style="grid-template-columns:${tpl}"><div class="pc-nn">المجموع</div>${cols.map((c) => { const ns = d.rows.map((r) => pcN((r.v || {})[c.id])).filter((v) => v != null); const t = c.kind === "عدد" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0)) : c.kind === "نسبة" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0) / ns.length) + "٪" : ""; return `<div class="pc-nn" style="text-align:center">${t}</div>${tc && c.id === tc.id ? "<div></div>" : ""}`; }).join("")}<div></div></div>` : "";
     const colOpen = S.ui.pcDetColOpen === item.id + "|det";
     const colForm = colOpen ? `<div class="pc-add"><input class="input" id="pc-dcn-${esc(item.id)}" placeholder="اسم العمود، مثال: عدد الحافظات" /><select class="input" id="pc-dck-${esc(item.id)}" style="flex:0 0 auto;width:auto"><option>عدد</option><option>نص</option><option>نسبة</option><option>نعم/لا</option></select><button type="button" class="pill-btn" data-action="pc-det-coladd" ${ds}>إضافة</button></div>` : "";
-    h += `<div class="pc-dbody"><div class="pc-nsc"><div style="min-width:${minw}px">${head}${rows || `<div class="hint" style="padding:8px">ما فيه صفوف بعد. اضغطي «＋ إضافة ${esc(lab)}».</div>`}${tot}</div></div>
-      <div class="pc-dbtn"><button type="button" class="pill-btn pill-ghost" data-action="pc-det-rowadd" ${ds}>＋ إضافة ${esc(lab)}</button><button type="button" class="pill-btn pill-ghost" data-action="pc-det-colopen" ${ds} data-k="det">＋ إضافة عمود (نص أو رقم)</button>${d.rows.length ? "" : `<input class="input" style="max-width:150px" placeholder="اسم الصف: المقر" value="${esc(progDetOf(item).rowLabel || "")}" ${ds} data-f="rowLabel" onchange="pcDetSet(this)" title="وش يمثل كل صف؟ مثال: مقر، مسجد، مدرسة">`}</div>${colForm}
+    h += `<div class="pc-dbody"><div class="pc-dbtn"><button type="button" class="pill-btn pill-ghost" data-action="pc-det-rowadd" ${ds}>＋ إضافة ${esc(lab)}</button><button type="button" class="pill-btn pill-ghost" data-action="pc-det-colopen" ${ds} data-k="det">＋ إضافة عمود (نص أو رقم)</button>${d.rows.length ? "" : `<input class="input" style="max-width:150px" placeholder="اسم الصف: المقر" value="${esc(progDetOf(item).rowLabel || "")}" ${ds} data-f="rowLabel" onchange="pcDetSet(this)" title="وش يمثل كل صف؟ مثال: مقر، مسجد، مدرسة">`}</div>${colForm}
+      <div class="pc-nsc"><div style="min-width:${minw}px">${head}${rows || `<div class="hint" style="padding:8px">ما فيه صفوف بعد. اضغطي «＋ إضافة ${esc(lab)}».</div>`}${tot}</div></div>
       <div class="hint">جدول لكل عمل، مستقل عن «ماذا نعدّ». الأعمدة الأساسية تتعدّل من «إدارة حقول الأقسام ← الأعمال والبرامج»، وتقدرين تضيفين أعمدة لهذا العمل بس.${tc ? " لما يكون عدد المعلمات أكثر من وحدة تنفتح خانات أسماء بعددهن." : ""}</div></div>`;
   }
   return h + `</div>`;
@@ -14179,8 +14180,7 @@ function pcDetResEditorHtml(item) {
     const head = `<div class="pc-nrh" style="grid-template-columns:${tpl}"><div>${esc(lab)}</div>${cols.map((c) => `<div>${esc(c.name)}${c.def ? "" : ` <button type="button" class="pc-cx" data-action="pc-det-rescoldel" ${ds} data-colid="${esc(c.id)}" title="حذف العمود">✕</button>`}</div>`).join("")}</div>`;
     const rows = d.rows.map((r) => `<div class="pc-nr" style="grid-template-columns:${tpl}"><div class="pc-nn">${esc(r.name || "—")}</div>${cols.map((c) => { const v = (r.r || {})[c.id]; return `<input class="input" type="number" inputmode="decimal" value="${esc(v == null ? "" : String(v))}" ${ds} data-rid="${esc(r.id)}" data-f="r:${esc(c.id)}" onchange="pcDetSet(this)">`; }).join("")}</div>`).join("");
     const colOpen = S.ui.pcDetColOpen === item.id + "|res";
-    h += `<div class="pc-dbody">${d.rows.length ? `<div class="pc-nsc"><div style="min-width:${150 + cols.length * 90}px">${head}${rows}</div></div>` : `<div class="hint">أضيفي صفوف «${esc(lab)}» في «الإحصائية التفصيلية للمستفيدات» فوق، وتطلع هنا.</div>`}
-      <div class="pc-dbtn"><button type="button" class="pill-btn pill-ghost" data-action="pc-det-colopen" ${ds} data-k="res">＋ عمود</button></div>
+    h += `<div class="pc-dbody"><div class="pc-dbtn"><button type="button" class="pill-btn pill-ghost" data-action="pc-det-colopen" ${ds} data-k="res">＋ عمود</button></div>${d.rows.length ? `<div class="pc-nsc"><div style="min-width:${150 + cols.length * 90}px">${head}${rows}</div></div>` : `<div class="hint">أضيفي صفوف «${esc(lab)}» في «الإحصائية التفصيلية للمستفيدات» فوق، وتطلع هنا.</div>`}
       ${colOpen ? `<div class="pc-add"><input class="input" id="pc-drn-${esc(item.id)}" placeholder="اسم العمود، مثال: متميزة" /><button type="button" class="pill-btn" data-action="pc-det-rescoladd" ${ds}>إضافة</button></div>` : ""}
       <div class="hint">جدول النتائج لهذا العمل. الأعمدة الأساسية تتعدّل من «إدارة حقول الأقسام ← الأعمال والبرامج».</div></div>`;
   }
@@ -14372,7 +14372,7 @@ function pcCountBlockHtml(item, d) {
     return s + (nw ? `<input class="input" style="margin-top:4px" ${bindAttrs("programs", item.id, "ind", "counts", x.id)} value="${esc(known ? "" : c0)}" placeholder="اسم المؤشر الجديد" />` : "");
   };
   const rows = cur.map((x) => { const r = progPct(x.done, x.target); return `<div class="pc-crow"><div class="pc-cu">${esc(x.unit)}</div>${inpSub("programs", item.id, "counts", x.id, "target", x.target, "0", "number")}${inpSub("programs", item.id, "counts", x.id, "done", x.done, "0", "number")}<div class="pc-cpc" style="color:${r == null ? "#8a7279" : r >= 100 ? "#1f8a5b" : r >= 75 ? "#c9831a" : "#c0392b"}">${r == null ? "—" : r + "٪"}</div><div>${indCell(x)}</div><div><input class="input" ${bindAttrs("programs", item.id, "group", "counts", x.id)} value="${esc(String(x.group || "").trim() || tg)}" placeholder="الفئة المستهدفة" /></div></div>`; }).join("");
-  const table = cur.length ? `<div class="pc-nsc"><div class="pc-ctbl"><div class="pc-crow"><div class="pc-chd">البند (ماذا نعدّ؟)</div><div class="pc-chd">العدد المستهدف</div><div class="pc-chd">العدد المنجز الفعلي</div><div class="pc-chd">نسبة الإنجاز</div><div class="pc-chd">المؤشر (ماذا نقيس؟)</div><div class="pc-chd">الفئة المستهدفة</div></div>${rows}</div></div>` : "";
+  const table = cur.length ? `<div class="pc-nsc"><div class="pc-ctbl"><div class="pc-crow pc-crh"><div class="pc-chd">البند</div><div class="pc-chd">المستهدف</div><div class="pc-chd">المنجز</div><div class="pc-chd">النسبة</div><div class="pc-chd">المؤشر</div><div class="pc-chd">الفئة</div></div>${rows}</div></div>` : "";
   return `<style>${PC3_CSS}</style><div class="field"><label class="field-label">١ ماذا نعدّ؟ (جدول واحد لكل البنود المختارة)</label><button type="button" class="pc-dd input" data-action="pc-menu" data-id="${esc(item.id)}"><span style="display:flex;gap:4px;flex-wrap:wrap">${chipsSel}</span><span>${open ? "▴" : "▾"}</span></button>${menu}</div>${table}
     ${pcDetEditorHtml(item)}${pcDetResEditorHtml(item)}`;
 }
@@ -14449,11 +14449,12 @@ function pcStatsTableHtmlOld(progs, report) {
   }).join("");
 }
 function pcNumsHtml(item) {
+  if (progHasUnits(item)) return ""; /* b653: الأرقام العامة تنحسب من «ماذا نعدّ؟» فما تطلع */
   const f = (id, label) => fieldWrap(label, progLiveWrap({ id }, item));
   return `<div class="subhead">الأرقام العامة للعمل</div><div class="hint" style="margin:0 0 6px">تُحسب تلقائيًا من الوحدات المختارة أعلاه، وإن لم تختاري وحدات فاكتبيها هنا.</div><div class="row-flex">${f("targetCount", "العدد المستهدف")}${f("actualBeneficiaries", "عدد المستفيدات الفعلي")}</div>${f("completionPercent", "نسبة الإنجاز")}`;
 }
 function pcItemStatsHtml(item, d) {
-  const note = `<div class="hint pc-note">اختاري «ماذا نعدّ؟» بند أو أكثر، ويطلعون كلهم في جدول واحد. وإن لم تختاري بنود، تكفي «الأرقام العامة» تحتها.</div>`;
+  const note = progHasUnits(item) ? "" : `<div class="hint pc-note">اختاري «ماذا نعدّ؟» بند أو أكثر، ويطلعون كلهم في جدول واحد. وإن لم تختاري بنود، تكفي «الأرقام العامة» تحتها.</div>`;
   return note + pcItemStatsHtml0(item, d) + pcNumsHtml(item);
 }
 function pcItemStatsHtml0(item, d) {

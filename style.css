@@ -2807,3 +2807,15 @@ html body table.smc-t td:first-child,html body table.smc-t th:first-child{text-a
 .pwc-tool b{color:#3a2e35;font-size:13.5px}
 .pwc-fill{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:10px 12px;background:#faf6f7;border-radius:12px}
 .pwc-ansec>.subhead:first-child{margin-top:0}
+/* b653: جدول «ماذا نعدّ؟» أرتب، وأزرار الإضافة فوق الجداول */
+.pc-nsc>.pc-ctbl{min-width:680px;gap:0;border:1px solid #efe3e7;border-radius:14px;overflow:hidden;background:#fff}
+.pc-nsc>.pc-ctbl>.pc-crow{grid-template-columns:minmax(80px,1fr) 86px 86px 64px minmax(150px,1.6fr) minmax(120px,1.2fr);gap:8px;padding:8px 10px;border-top:1px solid #f4ecef}
+.pc-nsc>.pc-ctbl>.pc-crow.pc-crh{border-top:0;background:#faf4f6;padding:9px 10px}
+.pc-nsc>.pc-ctbl .pc-chd{background:none;padding:0;font-size:12px;font-weight:700;color:#7a5a66;white-space:nowrap;text-align:center}
+.pc-nsc>.pc-ctbl .pc-chd:first-child{text-align:start}
+.pc-nsc>.pc-ctbl .pc-cu{font-weight:700;font-size:13.5px;color:#3a2e35}
+.pc-nsc>.pc-ctbl .input{padding:7px 9px;min-height:38px;font-size:13px;text-align:center}
+.pc-nsc>.pc-ctbl .pc-indsel,.pc-nsc>.pc-ctbl .pc-crow>div:last-child .input{text-align:start}
+.pc-nsc>.pc-ctbl .pc-cpc{text-align:center;font-weight:700;font-size:13px}
+.pc-dbody>.pc-dbtn{margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap}
+.pc-dbody>.pc-add{margin:0 0 10px}
