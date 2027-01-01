@@ -1498,7 +1498,16 @@ function renderSchemaRepeaterHtml(schema, d) {
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
   if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}${pwcPanelsHtml(d)}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
-  if (schema.arrayKey === "tools" && pwcToolGrouped()) return `<div class="pwc-tbar"><span style="flex:1"></span>${atMax ? "" : pwcAddDdHtml("tools", "إضافة أداة", "الأداة", "add-item", { arr: "tools" })}</div>${bkPanelHtml("tools")}${rows || `<div class="pwc-sm" style="padding:6px 2px">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"} للحين.</div>`}${minWarningHtml}${itnOldNotesHtml(schema, d, items)}`;
+  if (schema.arrayKey === "tools" && pwcToolGrouped()) {
+    const dd = atMax ? "" : pwcAddDdHtml("tools", "إضافة أداة", "الأداة", "add-item", { arr: "tools" });
+    const cards = items.map((item, i) => {
+      const open = items.length === 1 || item.id === expandedId, nm = String(item.name || item.toolType || "").trim();
+      const title = `<span data-action="toggle-repeat-item" data-arr="tools" data-id="${esc(item.id)}" style="cursor:pointer">أداة القياس ${i + 1}${nm ? " — " + esc(nm) : ""}</span>`;
+      return pwcFG("ruler", title, open ? pwcToolGroupedHtml(schema, item, d) : `<div class="pwc-sm">اضغطي على العنوان لفتح الأداة</div>`, `<span style="flex:1"></span>${i === 0 ? dd : ""}${removeBtn("tools", item.id)}`, "pwc-anc pwc-tlc");
+    }).join("");
+    return `<div class="pwc-tgw">${bkPanelHtml("tools")}${cards || pwcFG("ruler", "أدوات القياس", `<div class="pwc-sm">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"} للحين. أضيفيها يدوي أو من نص.</div>`, `<span style="flex:1"></span>${dd}`, "pwc-anc")}${minWarningHtml}${itnOldNotesHtml(schema, d, items)}</div>`;
+  }
+  if (false) return `<div class="pwc-tbar"><span style="flex:1"></span>${atMax ? "" : pwcAddDdHtml("tools", "إضافة أداة", "الأداة", "add-item", { arr: "tools" })}</div>${bkPanelHtml("tools")}${rows || `<div class="pwc-sm" style="padding:6px 2px">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"} للحين.</div>`}${minWarningHtml}${itnOldNotesHtml(schema, d, items)}`;
   const secNotes = !ITEM_NOTES_ARRS.includes(schema.arrayKey) ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : itnOldNotesHtml(schema, d, items);
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}${secNotes}`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}${!ITEM_NOTES_ARRS.includes(schema.arrayKey) ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : itnOldNotesHtml(schema, d, items)}`;
@@ -19105,7 +19114,7 @@ function bkPanelHtml(arr) {
 }
 function bkInject() {
   document.querySelectorAll('[data-action="add-item"],[data-action="add-indicator"],[data-action="add-goal"]').forEach((btn) => {
-    const arr = btn.dataset.arr || (btn.dataset.action === "add-indicator" ? "indicators" : btn.dataset.action === "add-goal" ? "goals" : ""); if (!arr || btn.dataset.bkDone || !bkSchema(arr) || !EMPTY_ITEM_FACTORY[arr]) return;
+    const arr = btn.dataset.arr || (btn.dataset.action === "add-indicator" ? "indicators" : btn.dataset.action === "add-goal" ? "goals" : ""); if (!arr || btn.dataset.bkDone || !bkSchema(arr) || !EMPTY_ITEM_FACTORY[arr] || (btn.closest && btn.closest(".pwc-dd-m,.pwc-tgw"))) return;
     btn.dataset.bkDone = "1";
     let row = btn.parentElement, anchor;
     if (row && row.classList.contains("bk-row")) anchor = row.parentElement;
@@ -20270,6 +20279,13 @@ function evnFieldHtml(it) {
   if (!open) return `<button type="button" class="pill-ghost evn-add" data-action="evn-open" data-id="${esc(it.id)}">＋ ملاحظة</button>`;
   if (!x) { x = { id: it.id, notes: "" }; a.push(x); }
   return `<div class="evn">${fieldWrap("ملاحظات (اختياري)", txt("evidenceNotes", it.id, "notes", x.notes, "ملاحظة على هذا الشاهد تطلع معه في التقرير", 50))}</div>`;
+}
+function evnOldNotesHtml(d) {
+  if (!String(d.notes || "").trim()) return "";
+  let items = []; try { items = evdRepo().filter(evdCanSee); } catch (e) {}
+  return `<div class="itn-old"><div class="itn-oh">${iconLayers(14, "#a07a2c")}<b>فيه ملاحظة مكتوبة على القسم كامل من قبل</b></div>
+    ${items.length ? `<div class="itn-om"><span>انقليها إلى:</span><select class="input" id="evn-dst">${items.map((it) => `<option value="${esc(it.id)}">${esc(it.name || "شاهد")}</option>`).join("")}</select><button type="button" class="pill-btn" data-action="evn-move">نقل</button></div>` : `<div class="hint" style="margin:6px 0 0">أضيفي شاهد أول، وبعدها تقدرين تنقلينها له.</div>`}
+    <div class="hint" style="margin:6px 0 0">الملاحظات صارت لكل شاهد. النقل يحطها في ملاحظة الشاهد اللي تختارينه، وما ينحذف منها شيء.</div><div style="margin-top:8px">${notesFieldHtml(d)}</div></div>`;
 }
 function evdRepoPageHtml() {
   evdLoad();
@@ -21628,7 +21644,7 @@ function evidenceSectionHtml(d) {
   evdLoad(); evdAutoMigrate(d);
   const n = (d.evidenceItems || []).length;
   const legacy = n ? `<details style="margin:14px 0;"><summary style="cursor:pointer;font-weight:800;font-size:13px;">شواهد سابقة محفوظة داخل هذا التقرير (${n}) — تُنقل للمستودع تلقائيًا</summary>${evidenceLegacyHtml(d)}</details>` : "";
-  return evdRepoPageHtml() + legacy + notesFieldHtml(d);
+  return evdRepoPageHtml() + legacy + evnOldNotesHtml(d); /* b678: ملاحظة لكل شاهد بدل ملاحظة القسم */
 }
 
 /* ---- الإقرار والمراجعة ---- */
@@ -28126,6 +28142,7 @@ function handleDynamicGoalAction(action, ds) {
 function handleReportEditorAction(action, ds) {
   if (S.ui && S.ui.pwcAddDd && action !== "pwc-add-dd") S.ui.pwcAddDd = null;
   switch (action) {
+    case "evn-move": { const sel = document.getElementById("evn-dst"), d0 = S.sectionDraft || {}; if (!sel || !sel.value || !String(d0.notes || "").trim()) return true; const a = Array.isArray(d0.evidenceNotes) ? d0.evidenceNotes : (d0.evidenceNotes = []); let x = a.find((q) => q && q.id === sel.value); if (!x) { x = { id: sel.value, notes: "" }; a.push(x); } x.notes = String(x.notes || "").trim() ? x.notes + "\n" + d0.notes : d0.notes; d0.notes = ""; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
     case "evn-open": S.ui.evnOpen = S.ui.evnOpen || {}; S.ui.evnOpen[ds.id] = true; render(); return true;
     case "pwc-add-dd": S.ui.pwcAddDd = S.ui.pwcAddDd === ds.arr ? null : ds.arr; render(); return true;
     case "toggle-login-pw": S.ui.loginShowPw = !S.ui.loginShowPw; render(); return true;

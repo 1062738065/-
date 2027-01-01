@@ -3141,3 +3141,10 @@ button.pwc-fgc:hover{background:#f6ecef}
 /* b676: ملاحظة لكل شاهد */
 .evn-add{margin-top:6px;padding:2px 10px;font-size:12px}
 .evn{margin-top:8px}.evn .field{margin-bottom:0}
+/* b677: خط العناوين Beiruti — نص الحقول يبقى IBM Plex Sans Arabic */
+@font-face{font-family:"Beiruti";font-weight:700;font-display:swap;src:url("beiruti-700.woff2") format("woff2")}
+@font-face{font-family:"Beiruti";font-weight:800;font-display:swap;src:url("beiruti-800.woff2") format("woff2")}
+.prs-title,.sh-title,.pwc-fgh b,.pwc-fgbtn b,.pwc-mh>b,.subhead,.pwc-nm,.sb-ht,.repeat-item-title,.pwc-pnl b,.itn-oh b,h1,h2,h3{font-family:"Beiruti","IBM Plex Sans Arabic",sans-serif!important;letter-spacing:0}
+.sh-title{font-size:1.35em!important}.pwc-fgh b,.pwc-fgbtn b{font-size:18px}.pwc-nm{font-size:1.12em}.pwc-pnl b{font-size:1.1em}
+/* b678: بطاقة الأداة مثل بطاقة التحليل */
+.pwc-tlc>.pwc-fgb>.pwc-tgw>.pwc-fg0{border:0;padding:0;background:none;box-shadow:none}
