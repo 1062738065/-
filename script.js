@@ -1466,6 +1466,15 @@ function pwcMaToolsHtml() {
   const fill = withRes.length ? `<div class="pwc-fill">${sel}${pillBtn("تعبئة التحليل من الأداة", { variant: "ghost", action: "pwc-ma-fill", data: { tid: withRes[0].id } })}<span class="pwc-sm">يعبّي الحقول الفاضية بس، وتقدرين تعدّلين بعدها. «الأثر» تكتبينه أنتِ.</span>${S.ui.pwcFillMsg ? `<b class="pwc-sm" style="color:#2E8B67">${E(S.ui.pwcFillMsg)}</b>` : ""}</div>` : "";
   return `<section class="pwc-rsec"><div class="pwc-rh">${pwcIco("ruler", 17)}<b>أدوات القياس</b><span class="pwc-sm">اختيارية</span><span style="flex:1"></span>${pillBtn("＋ إضافة أداة", { variant: "ghost", action: "pwc-ma-tool-add" })}</div>${rows || `<div class="pwc-sm">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"}.</div>`}${fill}</section>`;
 }
+/* b669: ملاحظات لكل بند بدل ملاحظات القسم كامل (مثل الأعمال والبرامج) */
+const ITEM_NOTES_ARRS = ["challenges", "opportunities", "initiatives", "impactStories", "strengths", "recommendations", "mainTasks"];
+function itnOldNotesHtml(schema, d, items) {
+  if (!String(d.notes || "").trim()) return "";
+  const lbl = (it, i) => { const f0 = (schema.fields || [])[0]; const t = f0 ? String(it[f0.id] || "").trim() : ""; return `${schema.itemLabel} ${i + 1}${t ? " — " + t : ""}`; };
+  return `<div class="itn-old"><div class="itn-oh">${iconLayers(14, "#a07a2c")}<b>فيه ملاحظة مكتوبة على القسم كامل من قبل</b></div>
+    ${items.length ? `<div class="itn-om"><span>انقليها إلى:</span><select class="input" id="itn-dst">${items.map((it, i) => `<option value="${esc(it.id)}">${esc(lbl(it, i))}</option>`).join("")}</select><button type="button" class="pill-btn" data-action="itn-move" data-arr="${esc(schema.arrayKey)}">نقل</button></div>` : `<div class="hint" style="margin:6px 0 0">أضيفي بند أول، وبعدها تقدرين تنقلينها له.</div>`}
+    <div class="hint" style="margin:6px 0 0">الملاحظات صارت لكل بند. النقل يحطها في ملاحظات البند اللي تختارينه، وما ينحذف منها شيء.</div><div style="margin-top:8px">${notesFieldHtml(d)}</div></div>`;
+}
 function renderSchemaRepeaterHtml(schema, d) {
   const pfN = (schema.arrayKey === "tools" || schema.arrayKey === "evidenceItems") ? pfName() : "";
   // b349: تظهر كل العناصر تحت بعض؛ وعناصر البرنامج المركَّز عليه تأتي أولًا (بدل إخفاء الباقي حتى «عرض العام»)
@@ -1477,7 +1486,7 @@ function renderSchemaRepeaterHtml(schema, d) {
     const isOpen = (items.length === 1 && schema.arrayKey !== "programs") || item.id === expandedId;
     const head = `<div class="repeat-item-head" style="cursor:pointer;" data-action="toggle-repeat-item" data-arr="${esc(schema.arrayKey)}" data-id="${esc(item.id)}"><span class="repeat-item-title">${esc(schema.itemLabel)} ${i + 1}${isOpen ? "" : ` — ${esc((schema.arrayKey === "programs" && String(item.name || "").trim()) ? String(item.name).trim() : (item[schema.fields.find((f) => f.id)?.id] || ""))}`}</span>${schema.arrayKey === "programs" && String(item.name || "").trim() ? (() => { const n = evdProgCount(item.name); return `<button type="button" class="pill-btn pill-ghost pw-evchip" data-action="pw-ev" data-pid="${esc(item.id)}" style="font-size:12px;padding:3px 10px;min-height:30px">${n ? "الشواهد " + arabicDigits(n) + " ↗" : "＋ إضافة شاهد"}</button>`; })() : ""}${removeBtn(schema.arrayKey, item.id)}</div>`;
     if (!isOpen) return `<div class="repeat-item">${head}</div>`;
-    return `<div class="repeat-item">${head}${schema.arrayKey === "tools" ? toolFieldsOrderedHtml(schema, item, d) : renderSchemaFieldsHtml(schema.fields, schema.arrayKey, item.id, item, d)}${schema.arrayKey === "evidenceItems" ? svEvdProgramHtml(item) : ""}${schema.arrayKey === "programs" ? pwBlockHtml(item) : ""}</div>`;
+    return `<div class="repeat-item">${head}${schema.arrayKey === "tools" ? toolFieldsOrderedHtml(schema, item, d) : renderSchemaFieldsHtml(schema.fields, schema.arrayKey, item.id, item, d)}${schema.arrayKey === "evidenceItems" ? svEvdProgramHtml(item) : ""}${schema.arrayKey === "programs" ? pwBlockHtml(item) : ""}${ITEM_NOTES_ARRS.includes(schema.arrayKey) && !(schema.fields || []).some((f) => f.id === "notes") ? `<div class="itn">${fieldWrap("ملاحظات (اختياري)", txt(schema.arrayKey, item.id, "notes", item.notes, "ملاحظات على هذا البند", 60))}</div>` : ""}</div>`;
   }).join("");
   // hint اختياري أعلى القسم (نفس أسلوب التنبيهات المكتوبة يدويًا بأقسام مثل "الشواهد"
   // و"خطة الفترة القادمة")، وحد أقصى/أدنى اختياري لعدد العناصر (maxItems/minItems).
@@ -1489,8 +1498,9 @@ function renderSchemaRepeaterHtml(schema, d) {
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
   if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}${pwcPanelsHtml(d)}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
-  return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
-  return `${hintHtml}${rows}${addBtn}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
+  const secNotes = !ITEM_NOTES_ARRS.includes(schema.arrayKey) ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : itnOldNotesHtml(schema, d, items);
+  return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}${secNotes}`;
+  return `${hintHtml}${rows}${addBtn}${minWarningHtml}${!ITEM_NOTES_ARRS.includes(schema.arrayKey) ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : itnOldNotesHtml(schema, d, items)}`;
 }
 
 
@@ -5077,6 +5087,7 @@ function rpxDetails(sid, x) {
   const out = []; try {
     let fields = []; const ssid = RPX_SCHEMA[sid] || sid; try { fields = rptVisibleFields(ssid) || []; } catch (e) { fields = ((SECTION_FIELD_SCHEMAS[ssid] || {}).fields) || []; } if (!fields.length) fields = ((SECTION_FIELD_SCHEMAS[ssid] || {}).fields) || [];
     const first = fields.find((f) => /^(name|title|text|topic)$/.test(f.id));
+    if (x && String(x.notes || "").trim() && !fields.some((f) => f.id === "notes")) fields = fields.concat([{ id: "notes", label: "ملاحظات" }]); /* b669: ملاحظات البند تطلع في التقرير */
     fields.forEach((f) => { if (f === first) return; let v = ""; try { v = schemaFieldText(x[f.id]).trim(); } catch (e) { v = String(x[f.id] == null ? "" : x[f.id]).trim(); } if (!v) return; if (/^\d{4}-\d{2}-\d{2}/.test(v)) { const d = sdDateFields(v).date; if (d) v = d; } out.push([f.label || f.id, v]); });
   } catch (e) {}
   return out;
@@ -28240,6 +28251,7 @@ function handleReportEditorAction(action, ds) {
     case "pwc-nc-skip": { S.ui.pwcNextCheck = false; S.ui.pwcNextOk = true; const b = document.querySelector('[data-action="section-next"]'); if (b) b.click(); else render(); return true; }
     case "pwc-fg": { const m = (S.ui.pwcFg = S.ui.pwcFg || {}), cur = m[ds.k] == null ? !!PWC_FG_DEF[ds.k] : !!m[ds.k]; m[ds.k] = !cur; render(); return true; }
     case "pwc-all": S.ui.pwcAllView = ds.k; render(); return true;
+    case "itn-move": { const sel = document.getElementById("itn-dst"), d0 = S.sectionDraft || {}, it = sel && (d0[ds.arr] || []).find((x) => x.id === sel.value); if (!it || !String(d0.notes || "").trim()) return true; it.notes = String(it.notes || "").trim() ? it.notes + "\n" + d0.notes : d0.notes; d0.notes = ""; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
     case "pwc-pnl": { const m = (S.ui.pwcPanel = S.ui.pwcPanel || {}); m[ds.k] = !m[ds.k]; render(); return true; }
     case "sb-sec-edit": S.ui.sbEdit = !S.ui.sbEdit; S.ui.sbPt = null; render(); return true;
     case "sb-sec-toggle": { if (!sbCanEditSecs() || SECTIONS_ALWAYS.includes(ds.sid)) return true; const uid0 = S.currentUnitId, all = { ...(entityPrefs("unit:" + uid0).sectionsOff || {}) }, cur = (all[ds.pt] || []).slice(), k0 = cur.indexOf(ds.sid); if (k0 >= 0) cur.splice(k0, 1); else cur.push(ds.sid); if (svMergeOn() && ds.sid === "programs") SV_MERGED_IDS.forEach((m) => { const q = cur.indexOf(m); if (k0 >= 0 && q >= 0) cur.splice(q, 1); }); all[ds.pt] = cur; S.ui.usPeriod = ds.pt; saveEntityPrefs("unit:" + uid0, { sectionsOff: all }).then(render); render(); return true; }
@@ -28256,8 +28268,11 @@ function handleReportEditorAction(action, ds) {
     case "section-prev": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
-      const list = activeReportSections(), idx = list.findIndex((s) => s.id === S.activeSectionId);
-      if (idx > 0) openSection(list[idx - 1].id);
+      const list = activeReportSections(); let idx = list.findIndex((s) => s.id === S.activeSectionId);
+      /* b673: في عرض البطاقات «السابق» يتخطى صفحات أدوات القياس والتحليل القديمة ويرجع للأعمال */
+      let prev = idx > 0 ? list[idx - 1] : null;
+      while (prev && pwcView() === "cards" && SV_MERGED_IDS.includes(prev.id)) { idx--; prev = idx > 0 ? list[idx - 1] : null; }
+      if (prev) { S.ui.progFocus = null; openSection(prev.id); window.scrollTo(0, 0); }
       return true;
     }
     case "pf-all": { S.ui.progFocus = null; render(); return true; }
