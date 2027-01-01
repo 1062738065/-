@@ -772,6 +772,323 @@ function renderSchemaFieldHtml(f, arrKey, itemId, value, customOptionsList, item
   return i < 0 ? h : h.slice(0, i) + `<div class="hint fh-tip">${esc(tip)}</div>` + h.slice(i);
 }
 let __PROG_SEG = false;
+/* ===== b658: إضافة عمل — ثلاث طرق (يدوي / من نص / من ملف أو جدول) + إدخال من نص بترتيب تلقائي ===== */
+const PTX_DIG = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9", "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9", "٪": "%", "٫": ".", "٬": "," };
+function ptxClean(s) { return String(s == null ? "" : s).replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[٠-٩۰-۹٪٫٬]/g, (c) => PTX_DIG[c] || c).replace(/\u00a0/g, " ").replace(/[ \t]+$/g, ""); }
+function ptxNorm(s) { return String(s).replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase(); } /* نفس الطول */
+function ptxNum(v) { const m = String(v || "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/); return m ? m[0] : ""; }
+/* الحقول: من «إدارة حقول الأقسام» + مرادفات */
+const PTX_SYN = {
+  name: ["اسم العمل", "اسم البرنامج", "العمل / البرنامج", "العمل", "البرنامج", "اسم النشاط", "النشاط"],
+  workType: ["نوع العمل", "نوع البرنامج", "البرنامج نوعه", "العمل نوعه", "نوعه", "النوع"],
+  goal: ["الهدف منه", "الهدف من العمل", "الهدف"],
+  targetGroup: ["الفئة المستهدفة", "الفئه", "الفئة", "المستهدفات من"],
+  targetCount: ["العدد المستهدف", "المستهدف", "الهدف العددي", "عدد المستهدفات"],
+  actualBeneficiaries: ["عدد المستفيدات الفعلي", "عدد المستفيدات", "المستفيدات", "المنجز", "العدد المنجز", "المنفذ"],
+  attendeesCount: ["عدد الحاضرات", "الحاضرات", "الحضور"],
+  registeredCount: ["عدد المسجلات", "المسجلات", "المسجلين"],
+  continuationRate: ["عدد / نسبة الاستمرار", "نسبة الاستمرار", "الاستمرار", "المستمرات"],
+  startDate: ["تاريخ البداية", "تاريخ التنفيذ", "البداية", "من تاريخ", "التاريخ"],
+  endDate: ["تاريخ النهاية", "تاريخ الانتهاء", "النهاية", "الى تاريخ"],
+  location: ["مقر التنفيذ", "مكان التنفيذ", "المقر", "المكان"],
+  deliveryMode: ["حضوري / عن بعد / مدمج", "حضوري / عن بعد", "طريقة التنفيذ", "نمط التنفيذ"],
+  executingEntity: ["الجهة المنفذة", "المنفذ له", "الجهه"],
+  participatingEntities: ["الجهات المشاركة", "الشركاء"],
+  responsiblePerson: ["المسؤولة عن التنفيذ", "المسؤولة", "المسؤول"],
+  executionStatus: ["حالة التنفيذ", "الحالة"],
+  approvedCost: ["التكلفة المعتمدة", "الميزانية"],
+  actualCost: ["التكلفة الفعلية", "التكلفة", "المصروف"],
+  highlightResult: ["أبرز نتيجة", "ابرز النتائج", "أهم نتيجة", "النتيجة"],
+  notes: ["ملاحظات", "ملاحظة"],
+  __counts: ["ماذا نعد", "ماذا نعدّ", "احصائية الانجاز", "البنود"],
+  __tool: ["أداة القياس", "اداة القياس", "الأداة"],
+  __toolLink: ["رابط الأداة", "رابط الاداة", "رابط الاستبانة", "رابط النموذج"],
+  __resLink: ["رابط النتائج", "رابط الردود", "رابط الاجابات"],
+  __analysis: ["تحليل النتائج", "التحليل"],
+};
+const PTX_COMPUTED = ["completionPercent", "attendanceRate", "costDiff"];
+function ptxFields() { try { return (SECTION_FIELD_SCHEMAS.programs.fields || []).filter((f) => f && f.id && f.type !== "computed" && PTX_COMPUTED.indexOf(f.id) === -1 && ["countUnit", "achievedCount"].indexOf(f.id) === -1); } catch (e) { return []; } }
+function ptxLabels() {
+  const out = [], seen = {};
+  const add = (id, l) => { const n = ptxNorm(ptxClean(l)).trim(); if (!n || seen[n]) return; seen[n] = 1; out.push({ id, n }); };
+  ptxFields().forEach((f) => { add(f.id, f.label || ""); (PTX_SYN[f.id] || []).forEach((l) => add(f.id, l)); });
+  Object.keys(PTX_SYN).forEach((k) => PTX_SYN[k].forEach((l) => add(k, l)));
+  return out.sort((a, b) => b.n.length - a.n.length);
+}
+const PTX_TOOLWORD = /^(استبانه|استبيان|اختبار|مقياس|بطاقه ملاحظه|بطاقه تقييم|مقابله|نموذج تقييم|استطلاع)/;
+function ptxToolType(nm) { const n = ptxNorm(nm); return /اختبار/.test(n) ? "اختبار" : /مقابل/.test(n) ? "مقابلة" : /بطاقه ملاحظ/.test(n) ? "بطاقة ملاحظة" : /استبان|استبيان|استطلاع/.test(n) ? "استبانة" : ""; }
+/* تاريخ هجري ← ميلادي (تقويم جدولي، قد يفرق يوم) */
+function ptxH2G(y, m, d) {
+  const jd = d + Math.ceil(29.5 * (m - 1)) + (y - 1) * 354 + Math.floor((3 + 11 * y) / 30) + 1948439 - 1;
+  let l = jd + 68569; const n = Math.floor((4 * l) / 146097); l = l - Math.floor((146097 * n + 3) / 4); const i = Math.floor((4000 * (l + 1)) / 1461001); l = l - Math.floor((1461 * i) / 4) + 31; const j = Math.floor((80 * l) / 2447); const dd = l - Math.floor((2447 * j) / 80); l = Math.floor(j / 11); const mm = j + 2 - 12 * l; const yy = 100 * (n - 49) + i + l;
+  return `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+}
+function ptxDate(v, log) {
+  const s = String(v || ""); let m = s.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else { m = s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); if (!m) return ""; d = +m[1]; mo = +m[2]; y = +m[3]; }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+  if (y >= 1350 && y <= 1500) { const g = ptxH2G(y, mo, d); if (log) log.push(`«${s.trim()}» تاريخ هجري ← ${g} (راجعيه، قد يفرق يوم)`); return g; }
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+function ptxOpt(f, v) { const opts = (f && (f.options || f.baseOptions)) || []; const nv = ptxNorm(String(v).trim()); const o = opts.map((x) => (typeof x === "string" ? x : x && (x.value || x.label))).find((x) => x && (ptxNorm(String(x)) === nv || nv.indexOf(ptxNorm(String(x))) !== -1 || ptxNorm(String(x)).indexOf(nv) !== -1)); return o || ""; }
+function ptxTextish(id) { if (/^__(tool|analysis|counts)$/.test(id)) return true; if (/^__/.test(id)) return false; const f = ptxFields().find((x) => x.id === id); return !f || ["number", "date", "select"].indexOf(f.type) === -1; }
+function ptxStrongBefore(n, i) { let k = i - 1; while (k >= 0 && n[k] === " ") k--; return k < 0 || /[—–|؛;\t]/.test(n[k]) || (i >= 2 && n.slice(Math.max(0, i - 3), i).indexOf("  ") !== -1); }
+/* يقسم السطر عند العناوين: أول السطر، أو بعد فاصل/رقم */
+function ptxSplitLine(line, labels) {
+  const n = ptxNorm(line), hits = [];
+  const sepBefore = (i) => { let k = i - 1; while (k >= 0 && n[k] === " ") k--; if (k >= 0 && n[k] === "و" && (k === 0 || n[k - 1] === " ")) { k--; while (k >= 0 && n[k] === " ") k--; } if (k < 0) return true; return /[—–\-،,:|؛;\d%)]/.test(n[k]); };
+  const endOk = (j) => j >= n.length || /[\s:：\-—–،,|؛\d]/.test(n[j]);
+  for (let i = 0; i < n.length; i++) {
+    if (i > 0 && !/[\s—–\-،,:|؛;(و]/.test(n[i - 1])) continue;
+    const lb = labels.find((L) => n.startsWith(L.n, i) && endOk(i + L.n.length));
+    if (!lb || !sepBefore(i)) continue;
+    if (hits.length && i < hits[hits.length - 1].e) continue;
+    if (hits.length) { const last = hits[hits.length - 1]; if (last.id === "__counts") break; if (ptxTextish(last.id) && !ptxStrongBefore(n, i)) continue; }
+    hits.push({ id: lb.id, s: i, e: i + lb.n.length }); i += lb.n.length - 1;
+  }
+  if (!hits.length) return { pre: line.trim(), parts: [] };
+  const trim = (t) => t.replace(/^[\s:：\-—–،,|؛]+/, "").replace(/[\s\-—–،,|؛]+(و)?$/, "").trim();
+  const parts = hits.map((h, k) => ({ id: h.id, v: trim(line.slice(h.e, k + 1 < hits.length ? hits[k + 1].s : line.length)) }));
+  return { pre: trim(line.slice(0, hits[0].s)), parts };
+}
+function ptxCounts(v) { /* «حلقة المستهدف 18 والمنجز 16» أو «حلقة 18 16» — عدة بنود تفصلها ؛ أو | */
+  return String(v).split(/[؛;|]/).map((seg) => {
+    const s = seg.trim(); if (!s) return null; const n = ptxNorm(s);
+    const tm = n.match(/(?:المستهدف|مستهدف|الهدف)\s*[:\-—]?\s*(\d+(?:\.\d+)?)/), dm = n.match(/(?:المنجز|منجز|المنفذ|تحقق)\s*[:\-—]?\s*(\d+(?:\.\d+)?)/);
+    const nums = (n.match(/\d+(?:\.\d+)?/g) || []);
+    const fd = s.search(/\d/), fk = n.search(/المستهدف|مستهدف|المنجز|منجز/);
+    let unit = s.slice(0, [fd, fk].filter((x) => x >= 0).reduce((a, b) => Math.min(a, b), s.length)).replace(/[\s:\-—–،,]+$/, "").trim();
+    const target = tm ? tm[1] : nums[0] || "", done = dm ? dm[1] : (tm ? nums.find((x) => x !== tm[1]) : nums[1]) || "";
+    return unit ? { unit, target, done } : null;
+  }).filter(Boolean);
+}
+function ptxNewTool(w, name) { const t = { name: name || "أداة القياس", type: ptxToolType(name || ""), n: "", stat: "", link: "", res: "" }; w.tools.push(t); return t; }
+function ptxToolLine(w, v) {
+  const segs = String(v).split(/[،,—–]|\s-\s/).map((x) => x.trim()).filter(Boolean);
+  const t = ptxNewTool(w, segs.shift() || "");
+  segs.forEach((sg) => { const ns = ptxNorm(sg); if (/مستجيب|استجاب|عدد الردود|المشارك/.test(ns) && ptxNum(sg)) t.n = ptxNum(sg); else if (/%/.test(sg)) t.stat += (t.stat ? "، " : "") + sg; else if (/https?:/.test(sg)) t.link = sg; else t.stat += (t.stat ? "، " : "") + sg; });
+  return t;
+}
+function ptxParse(text) {
+  const labels = ptxLabels(), fieldsById = {}; ptxFields().forEach((f) => { fieldsById[f.id] = f; });
+  const lines = ptxClean(text).split(/\r?\n/), blocks = []; let cur = null;
+  const startNew = () => { cur = { f: {}, counts: [], tools: [], an: [], unk: [], log: [] }; blocks.push(cur); };
+  lines.forEach((raw) => {
+    const line = raw.trim().replace(/^[•\-\*·▪◦]\s*/, "").replace(/^\d+[.)]\s+/, "");
+    if (!line) { if (cur && Object.keys(cur.f).length + cur.counts.length + cur.tools.length + cur.an.length + cur.unk.length) cur = null; return; }
+    const sp = ptxSplitLine(line, labels);
+    if (sp.parts.some((p) => p.id === "name") && cur && cur.f.name) cur = null;
+    if (!cur) startNew();
+    const w = cur;
+    let pre = sp.pre;
+    if (pre) {
+      const np = ptxNorm(pre);
+      const m = np.match(/(\d+)\s*(?:من|\/|من اصل)\s*(\d+)/);
+      if (PTX_TOOLWORD.test(np)) ptxToolLine(w, pre);
+      else if (m && !w.f.actualBeneficiaries) { w.f.actualBeneficiaries = m[1]; if (!w.f.targetCount) w.f.targetCount = m[2]; w.log.push(`«${pre}» ← المنجز ${m[1]}، المستهدف ${m[2]}`); }
+      else if (!w.f.name && !sp.parts.length && !/\d{2,}/.test(pre)) { w.f.name = pre; w.log.push(`السطر الأول «${pre}» ← اسم العمل`); }
+      else if (/^https?:\/\//.test(pre) && w.tools.length) { const t = w.tools[w.tools.length - 1]; if (/spreadsheets/.test(pre) && !t.res) t.res = pre; else if (!t.link) t.link = pre; }
+      else w.unk.push({ txt: pre, to: "notes" });
+    }
+    sp.parts.forEach((p) => {
+      const v = p.v; if (!v && p.id !== "__tool") return;
+      if (p.id === "__counts") { const cs = ptxCounts(v); if (cs.length) w.counts.push(...cs); else w.unk.push({ txt: line, to: "notes" }); return; }
+      if (p.id === "__tool") { ptxToolLine(w, v); return; }
+      if (p.id === "__toolLink") { (w.tools[w.tools.length - 1] || ptxNewTool(w, "")).link = v; return; }
+      if (p.id === "__resLink") { (w.tools[w.tools.length - 1] || ptxNewTool(w, "")).res = v; return; }
+      if (p.id === "__analysis") { w.an.push(v); return; }
+      const f = fieldsById[p.id] || { id: p.id, type: "text" };
+      let val = v;
+      if (f.type === "number") { val = ptxNum(v); if (!val) { w.unk.push({ txt: line, to: "notes" }); return; } }
+      else if (f.type === "date") { val = ptxDate(v, w.log); if (!val) { w.unk.push({ txt: line, to: "notes" }); return; } }
+      else if (f.type === "select") { const o = ptxOpt(f, v); if (o) val = o; }
+      else if (f.type === "expandableSelect") { const o = ptxOpt(f, v); if (o) val = o; }
+      if (p.id === "notes" || p.id === "highlightResult" || p.id === "goal") w.f[p.id] = w.f[p.id] ? w.f[p.id] + "\n" + val : val;
+      else w.f[p.id] = val;
+    });
+    if (sp.pre && sp.parts.length && !sp.parts.some((p) => p.id === "name") && !w.f.name && sp.pre.length < 60 && !/\d/.test(sp.pre)) { w.unk = w.unk.filter((u) => u.txt !== sp.pre); w.f.name = sp.pre; }
+  });
+  const existing = getItemList("programs").map((p) => ptxNorm(String((p && p.name) || "").trim()));
+  return blocks.map((b) => ({ ...b, dup: !!(b.f.name && existing.indexOf(ptxNorm(b.f.name.trim())) !== -1) }));
+}
+function ptxTemplate() {
+  const L = (f) => (f.label || f.id) + ":";
+  const fs = ptxFields(), by = {}; fs.forEach((f) => { by[f.id] = f; });
+  const order = ["workType", "name", "goal", "targetGroup", "__counts", "highlightResult", "targetCount", "actualBeneficiaries", "attendeesCount", "registeredCount", "continuationRate", "startDate", "endDate", "location", "deliveryMode", "executingEntity", "participatingEntities", "responsiblePerson", "executionStatus", "approvedCost", "actualCost"];
+  const out = [];
+  order.forEach((id) => { if (id === "__counts") out.push("ماذا نعدّ: البند — المستهدف 0 — المنجز 0"); else if (by[id]) out.push(L(by[id])); });
+  fs.forEach((f) => { if (order.indexOf(f.id) === -1) out.push(L(f)); });
+  out.push("ملاحظات:", "أداة القياس:", "رابط الأداة:", "رابط النتائج:", "التحليل:");
+  return out.join("\n");
+}
+/* ---------- الأيقونات (طبقتين) ---------- */
+const PTX_IC = {
+  pen: '<path d="M4 20l1.2-4.6L15.6 5a2.3 2.3 0 0 1 3.3 3.3L8.5 18.8z" fill="currentColor" fill-opacity=".12"/><path d="M4 20l1.2-4.6L15.6 5a2.3 2.3 0 0 1 3.3 3.3L8.5 18.8z"/><path d="M13.5 7l3.4 3.4"/><path d="M12 20h8" stroke="#c9a45c"/>',
+  doc: '<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z" fill="currentColor" fill-opacity=".1"/><path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5"/><path d="M8.5 12.5h7M8.5 16h4.5" stroke="#c9a45c"/>',
+  up: '<path d="M7 18.5h10a4 4 0 0 0 .6-8A5.5 5.5 0 0 0 7 9.2a4.7 4.7 0 0 0 0 9.3z" fill="currentColor" fill-opacity=".1"/><path d="M7 18.5h10a4 4 0 0 0 .6-8A5.5 5.5 0 0 0 7 9.2a4.7 4.7 0 0 0 0 9.3z"/><path d="M12 16v-5M9.8 13l2.2-2.2 2.2 2.2" stroke="#c9a45c"/>',
+  copy: '<rect x="8" y="8" width="12.5" height="12.5" rx="2.5" fill="currentColor" fill-opacity=".1"/><rect x="8" y="8" width="12.5" height="12.5" rx="2.5"/><path d="M16 8V6a2.5 2.5 0 0 0-2.5-2.5h-7A2.5 2.5 0 0 0 4 6v7a2.5 2.5 0 0 0 2.5 2.5H8" stroke="#c9a45c"/>',
+  wand: '<path d="M4 20L15 9"/><path d="M14 4l1 2.5L17.5 7.5 15 8.5 14 11l-1-2.5L10.5 7.5 13 6.5z" fill="#c9a45c" fill-opacity=".35" stroke="#c9a45c"/><path d="M19 13v3M17.5 14.5h3" stroke="#c9a45c"/>',
+  q: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".1"/><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/>',
+  ruler: '<rect x="2.5" y="7" width="19" height="10" rx="2.5" fill="currentColor" fill-opacity=".1"/><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M7 7v4M11 7v3M15 7v4M19 7v3" stroke="#c9a45c"/>',
+};
+function ptxIco(k, sz) { const s = sz || 30; return `<span class="ptx-t" style="width:${s}px;height:${s}px"><svg width="${Math.round(s * 0.56)}" height="${Math.round(s * 0.56)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${PTX_IC[k] || (PWC_ICONS[k] || "")}</svg></span>`; }
+/* ---------- النوافذ ---------- */
+function pwcAddPickHtml() {
+  if (!S.ui.pwcAddPick) return "";
+  const o = (act, ic, t, sub, tag) => `<button type="button" class="ptx-opt" data-action="${act}">${ptxIco(ic, 44)}<span><b>${t}${tag ? ` <em class="ptx-new">${tag}</em>` : ""}</b><small>${sub}</small></span></button>`;
+  return pwcModalHtml("إضافة عمل / برنامج", "", `<div class="pwc-sm" style="margin:0 0 12px">كيف تبين تضيفين؟</div>${o("pwc-add-manual", "pen", "إدخال يدوي", "عمل واحد — تعبّين بياناته بنفسك")}${o("ptx-open", "doc", "إدخال من نص", "أعمال كثيرة مع أدواتها وتحليلها مرة وحدة", "جديد")}${o("ptx-imp", "up", "استيراد من ملف أو جدول", "Excel أو Word أو رابط Google Sheets", "+ Word")}`, "");
+}
+function ptxState() { return S.ui.pwcTx; }
+function ptxEditHtml(st) {
+  return pwcModalHtml(`${ptxIco("doc", 30)} إدخال من نص`, "", `<div class="ptx-top"><span class="pwc-sm" style="flex:1;margin:0">اكتبي بأي ترتيب، أو انسخي القالب وعبّيه. كل عمل في فقرة لحاله (سطر فاضي بينهم) أو يبدأ بـ«اسم العمل:».</span><button type="button" class="ptx-cp" data-action="ptx-tpl">${ptxIco("copy", 26)}${st.copied ? "انسخ ✓" : "نسخ القالب"}</button></div>
+    <textarea class="input ptx-ta" id="ptx-ta" dir="auto" oninput="ptxKeep(this)" placeholder="مثال:\nلقاء الأمهات\nالنوع: لقاء\nحضر 42 من 50\nأبرز نتيجة: رضا عالي\nأداة القياس: استبانة رضا، المستجيبات 40\nرابط النتائج: https://docs.google.com/spreadsheets/...">${esc(st.text || "")}</textarea>
+    ${st.err ? `<div class="hint" style="color:#a32d2d;margin-top:8px">${esc(st.err)}</div>` : ""}`,
+    `${pillBtn("معاينة", { action: "ptx-preview" })}${pillBtn("إغلاق", { variant: "ghost", action: "ptx-close" })}`);
+}
+function ptxKeep(el) { const st = ptxState(); if (st) st.text = el.value; }
+function ptxBarsHtml(an) {
+  if (!an || !Array.isArray(an.qs)) return "";
+  const qs = an.qs.filter((q) => q && q.k === "s" && q.max).slice(0, 6);
+  return qs.length ? `<div class="ptx-bars">${qs.map((q) => { const p = Math.round((q.avg / q.max) * 100); return `<div class="ptx-bar"><span>${esc(String(q.t).slice(0, 40))}</span><i><em style="width:${Math.max(2, Math.min(100, p))}%"></em></i><b>${p}٪</b></div>`; }).join("")}</div>` : "";
+}
+function ptxPreviewHtml(st) {
+  const ws = st.works || [], ok = ws.filter((w) => w.f.name);
+  const fmtF = (id) => { const f = ptxFields().find((x) => x.id === id); return (f && f.label) || id; };
+  const log = [].concat(...ws.map((w) => w.log));
+  const sec = (ic, k, v) => (v ? `<div class="ptx-sec">${ptxIco(ic, 28)}<span class="k">${k}</span><span class="v">${v}</span></div>` : "");
+  const kv = (w, ids) => ids.filter((id) => w.f[id]).map((id) => `<span class="ptx-kv"><small>${esc(fmtF(id))}</small> ${esc(w.f[id])}</span>`).join("");
+  const known = ["name", "workType", "goal", "targetGroup", "highlightResult", "targetCount", "actualBeneficiaries", "attendeesCount", "registeredCount", "continuationRate", "startDate", "endDate", "location", "deliveryMode", "executingEntity", "participatingEntities", "responsiblePerson", "executionStatus", "approvedCost", "actualCost", "notes"];
+  const cards = ws.map((w, wi) => {
+    if (!w.f.name) return `<div class="ptx-card ptx-bad"><div class="ptx-ch">${ptxIco("q", 30)}<b>فقرة بدون اسم عمل</b></div><div class="ptx-warn">ما بتنضاف — أضيفي «اسم العمل:» للفقرة اللي تبدأ بـ «${esc(String((w.unk[0] && w.unk[0].txt) || Object.values(w.f)[0] || "").slice(0, 40))}»</div></div>`;
+    const t = +w.f.targetCount, a = +w.f.actualBeneficiaries, pct = t > 0 && a >= 0 && w.f.actualBeneficiaries ? Math.round((a / t) * 100) : null;
+    const cTbl = w.counts.length ? `<table class="ptx-mt"><tr><th>البند</th><th>المستهدف</th><th>المنجز</th><th>النسبة</th></tr>${w.counts.map((c) => { const r = +c.target > 0 && c.done !== "" ? Math.round((+c.done / +c.target) * 100) : null; return `<tr><td>${esc(c.unit)}</td><td>${esc(c.target || "—")}</td><td><b>${esc(c.done || "—")}</b></td><td style="color:${r == null ? "#8a7279" : r >= 100 ? "#1f8a5b" : r >= 75 ? "#c9831a" : "#c0392b"};font-weight:700">${r == null ? "—" : r + "٪"}</td></tr>`; }).join("")}</table>` : "";
+    const nums = [w.f.targetCount ? `المستهدف <b>${esc(w.f.targetCount)}</b>` : "", w.f.actualBeneficiaries ? `المنجز <b>${esc(w.f.actualBeneficiaries)}</b>` : "", pct != null ? `النسبة <b>${pct}٪</b>` : ""].filter(Boolean).join(" · ");
+    const tools = w.tools.map((tl, ti) => { const rs = tl.res ? (tl.reading ? `<span class="ptx-st y">جارٍ قراءة الرابط…</span>` : tl.an ? `<span class="ptx-st g">✓ انقرا — ${tl.an.n} مستجيبة</span>` : tl.err ? `<span class="ptx-st r">${esc(tl.err)}</span>` : "") : ""; return `<div class="ptx-tool"><div><b>${esc(tl.name)}</b>${tl.type ? ` <small>· ${esc(tl.type)}</small>` : ""}${tl.n ? ` <small>· ${esc(tl.n)} مستجيبة</small>` : ""}${tl.stat ? ` <small>· ${esc(tl.stat)}</small>` : ""} <span class="ptx-fix">مربوطة ✓</span> ${rs}</div>${tl.an ? ptxBarsHtml(tl.an) : ""}</div>`; }).join("");
+    const extra = Object.keys(w.f).filter((k) => known.indexOf(k) === -1);
+    return `<div class="ptx-card"><div class="ptx-ch">${ptxIco("doc", 32)}<b>${esc(w.f.name)}</b>${w.f.workType ? `<em>· ${esc(w.f.workType)}</em>` : ""}${w.dup ? `<span class="ptx-st y" style="margin-inline-start:auto">فيه عمل بنفس الاسم — بينضاف جديد</span>` : ""}</div>
+      ${sec("fgNote", "البيانات", kv(w, ["goal", "targetGroup"]))}${cTbl ? sec("table", "ماذا نعدّ", cTbl) : ""}${sec("fgStar", "النتيجة", w.f.highlightResult ? esc(w.f.highlightResult) : "")}
+      ${sec("fgNums", "الأرقام العامة", nums)}${sec("fgLevel", "مستوى الإنجاز", kv(w, ["attendeesCount", "registeredCount", "continuationRate"]))}
+      ${sec("fgExec", "التنفيذ", kv(w, ["startDate", "endDate", "location", "deliveryMode", "executingEntity", "participatingEntities", "responsiblePerson", "executionStatus"].concat(extra)))}${sec("fgCost", "التكلفة", kv(w, ["approvedCost", "actualCost"]))}
+      ${sec("ruler", "القياس", tools)}${sec("chart", "التحليل", w.an.length ? esc(w.an.join(" — ")) + ' <span class="ptx-fix">مربوط ✓</span>' : "")}${sec("fgNote", "ملاحظات", w.f.notes ? esc(w.f.notes) : "")}</div>`;
+  }).join("");
+  const unk = [].concat(...ws.map((w, wi) => w.unk.map((u, ui) => ({ u, wi, ui, nm: w.f.name }))));
+  const OPTS = [["notes", "ملاحظات"], ["highlightResult", "أبرز نتيجة"], ["goal", "الهدف منه"], ["__analysis", "التحليل"], ["", "ما ينضاف"]];
+  const unkH = unk.length ? `<div class="ptx-unk"><h5>${ptxIco("q", 26)}ما انفهم — اختاري وين يروح</h5>${unk.map((x) => `<div class="ptx-ur"><span>«${esc(x.u.txt)}»${x.nm ? ` <small>(${esc(x.nm)})</small>` : ""}</span><select class="input" onchange="ptxUnkSet(${x.wi},${x.ui},this.value)">${OPTS.map(([v, l]) => `<option value="${v}"${x.u.to === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>`).join("")}</div>` : "";
+  const reading = ws.some((w) => w.tools.some((t) => t.reading));
+  return pwcModalHtml("معاينة قبل الإضافة", "", `<div class="ptx-h4"><b>${ok.length ? `بينضاف ${ok.length === 1 ? "عمل واحد" : ok.length === 2 ? "عملين" : ok.length + " أعمال"}` : "ما فيه عمل ينضاف"}</b><span class="ptx-st g">ما انحفظ شيء بعد</span></div>
+    ${log.length ? `<div class="ptx-auto"><h5>${ptxIco("wand", 26)}انضبط تلقائي</h5><div>${log.map(esc).join(" · ")}</div></div>` : ""}${cards}${unkH}<div class="pwc-sm" style="margin-top:8px">ينضاف بعد الموجود بس، وما يتغير ولا ينحذف شيء.</div>`,
+    `${ok.length ? pillBtn(reading ? "انتظري قراءة الروابط…" : ws.some((w) => w.tools.some((t) => t.an)) ? "إضافة واعتماد التحليل" : `إضافة ${ok.length === 1 ? "العمل" : ok.length === 2 ? "العملين" : ok.length + " أعمال"}`, { action: reading ? "ptx-noop" : "ptx-apply" }) : ""}${pillBtn("رجوع للتعديل", { variant: "ghost", action: "ptx-back" })}`);
+}
+function ptxUnkSet(wi, ui, v) { const st = ptxState(); if (!st || !st.works[wi] || !st.works[wi].unk[ui]) return; st.works[wi].unk[ui].to = v; }
+function pwcTxHtml() { const st = ptxState(); if (!st) return ""; return st.step === "preview" ? ptxPreviewHtml(st) : ptxEditHtml(st); }
+async function ptxReadLinks(st) {
+  const jobs = [];
+  st.works.forEach((w) => w.tools.forEach((t) => { if (!t.res || t.an) return; if (!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(t.res)) { t.err = "رابط النتائج لازم يكون جدول Google Sheets"; return; } t.reading = true; jobs.push(t); }));
+  if (!jobs.length) return; render();
+  for (const t of jobs) {
+    try { const rows = await svReadSheetUrl(t.res); const cl = svCleanRows(rows); const an = svAnalyze(cl.rows, null); if (!an) throw new Error("ما قدرت أقرأ إجابات من الجدول"); t.an = an; t.err = ""; }
+    catch (e) { t.err = "ما انقرا الرابط — العمل والأداة ينضافون، والتحليل تكمّلينه بعدين" + (e && e.message ? ` (${String(e.message).slice(0, 60)})` : ""); }
+    t.reading = false; if (ptxState() === st) render();
+  }
+}
+function ptxApply() {
+  const st = ptxState(); if (!st) return;
+  const rep = getCurrentReportEntry(); const list = getItemList("programs");
+  const newTools = [], anByProg = [];
+  let added = 0;
+  st.works.forEach((w) => {
+    if (!w.f.name) return;
+    w.unk.forEach((u) => { if (!u.to) return; if (u.to === "__analysis") w.an.push(u.txt); else w.f[u.to] = w.f[u.to] ? w.f[u.to] + "\n" + u.txt : u.txt; });
+    const p = EMPTY_ITEM_FACTORY.programs();
+    Object.keys(w.f).forEach((k) => { p[k] = w.f[k]; });
+    if (w.counts.length) p.counts = w.counts.map((c) => ({ id: uid("pcu"), unit: c.unit, target: c.target, done: c.done }));
+    list.push(p); added++;
+    w.tools.forEach((tl) => {
+      const t = { ...EMPTY_ITEM_FACTORY.tools(), name: tl.name, toolType: tl.type || "", relatedProgram: p.name, toolLink: tl.link || "", resultsLink: tl.res || "", respondentsCount: tl.n || "", linkKind: "work", linkIds: [p.id] };
+      if (tl.an) { try { svApplyToTool(t, tl.an); } catch (e) {} }
+      newTools.push(t);
+      if (!tl.an && tl.stat) w.an.push(`${tl.name}: ${tl.stat}`);
+    });
+    if (w.an.length) anByProg.push({ id: p.id, text: w.an.join("\n") });
+  });
+  try { if (typeof autoSaveFlush === "function") autoSaveFlush(); else if (typeof autoSaveSchedule === "function") autoSaveSchedule(); } catch (e) {}
+  if (rep && newTools.length) {
+    const sec = (rep.sections && rep.sections.tools) || {}, data = JSON.parse(JSON.stringify(sec.data || {}));
+    data.tools = Array.isArray(data.tools) ? data.tools : []; newTools.forEach((t) => data.tools.push(t));
+    persistSection("tools", data, sec.status === "completed" ? "completed" : "draft");
+    newTools.forEach((t) => { if (t.analysis) { try { svPushToProgramAnalysis(t); } catch (e) {} } });
+  }
+  if (rep && anByProg.length) {
+    const r2 = getCurrentReportEntry(), sec = (r2.sections && r2.sections.analysis) || {}, data = JSON.parse(JSON.stringify(sec.data || {}));
+    data.programAnalyses = Array.isArray(data.programAnalyses) ? data.programAnalyses : [];
+    anByProg.forEach((x) => { let a = data.programAnalyses.find((q) => q && q.programId === x.id); if (!a) { a = EMPTY_ITEM_FACTORY.programAnalyses(); a.programId = x.id; data.programAnalyses.push(a); } a.positiveResult = String(a.positiveResult || "").trim() ? a.positiveResult + "\n" + x.text : x.text; });
+    persistSection("analysis", data, sec.status === "completed" ? "completed" : "draft");
+  }
+  S.ui.pwcTx = null;
+  if (typeof autoSaveSchedule === "function") autoSaveSchedule();
+  if (typeof toast === "function") toast(`انضاف ${added} ${added === 1 ? "عمل" : added === 2 ? "عملين" : "أعمال"}${newTools.length ? " مع أدواتها" : ""}`);
+  render();
+}
+function ptxAction(action, ds) {
+  if (action === "ptx-open") { S.ui.pwcAddPick = false; S.ui.pwcTx = { step: "edit", text: "" }; render(); return true; }
+  if (action === "ptx-imp") { S.ui.pwcAddPick = false; const st = impState(); st.open = true; render(); setTimeout(() => { const el = document.querySelector(".imp-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); return true; }
+  const st = ptxState(); if (!st) return true;
+  if (action === "ptx-close") { S.ui.pwcTx = null; render(); return true; }
+  if (action === "ptx-tpl") { const tpl = ptxTemplate(); const ta = document.getElementById("ptx-ta"); if (ta) st.text = ta.value; try { navigator.clipboard.writeText(tpl); } catch (e) {} if (!String(st.text || "").trim()) st.text = tpl; st.copied = true; render(); setTimeout(() => { if (ptxState() === st) { st.copied = false; render(); } }, 1800); return true; }
+  if (action === "ptx-preview") { const ta = document.getElementById("ptx-ta"); if (ta) st.text = ta.value; if (!String(st.text || "").trim()) { st.err = "اكتبي أو الصقي النص أول"; render(); return true; } st.err = ""; st.works = ptxParse(st.text); st.step = "preview"; render(); ptxReadLinks(st); return true; }
+  if (action === "ptx-back") { st.step = "edit"; render(); return true; }
+  if (action === "ptx-apply") { ptxApply(); return true; }
+  return true;
+}
+/* ---------- ملف Word (.docx): يُقرأ داخل المتصفح بدون أي خدمة خارجية ---------- */
+async function docxEntries(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error("الملف مو Word صالح (.docx)");
+  const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = {};
+  for (let k = 0; k < cnt; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    out[name] = { method, csize, lo }; p += 46 + nl + xl + cl;
+  }
+  return { u8, dv, out };
+}
+async function docxFile(z, name) {
+  const en = z.out[name]; if (!en) return null;
+  const lnl = z.dv.getUint16(en.lo + 26, true), lxl = z.dv.getUint16(en.lo + 28, true), st = en.lo + 30 + lnl + lxl;
+  const data = z.u8.subarray(st, st + en.csize);
+  if (en.method === 0) return new TextDecoder().decode(data);
+  if (typeof DecompressionStream === "undefined") throw new Error("المتصفح ما يدعم قراءة Word — حدّثي المتصفح أو انسخي النص والصقيه في «إدخال من نص»");
+  const ds = new DecompressionStream("deflate-raw"); const s = new Blob([data]).stream().pipeThrough(ds);
+  return await new Response(s).text();
+}
+async function docxRead(file) {
+  const z = await docxEntries(await file.arrayBuffer()); const xml = await docxFile(z, "word/document.xml"); if (!xml) throw new Error("ما لقيت محتوى في ملف Word");
+  const doc = new DOMParser().parseFromString(xml, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const txt = (el) => Array.from(el.getElementsByTagNameNS(W, "p")).map((p) => Array.from(p.getElementsByTagNameNS(W, "t")).map((t) => t.textContent).join("")).join("\n").trim();
+  const tables = Array.from(doc.getElementsByTagNameNS(W, "tbl")).filter((t) => !t.parentNode || t.parentNode.localName !== "tc").map((tb) => Array.from(tb.getElementsByTagNameNS(W, "tr")).filter((tr) => tr.parentNode === tb).map((tr) => Array.from(tr.getElementsByTagNameNS(W, "tc")).filter((tc) => tc.parentNode === tr).map((tc) => txt(tc))));
+  const body = doc.getElementsByTagNameNS(W, "body")[0];
+  const paras = []; Array.from(body ? body.childNodes : []).forEach((n) => { if (n.localName === "p") paras.push(Array.from(n.getElementsByTagNameNS(W, "t")).map((t) => t.textContent).join("")); else if (n.localName === "tbl") paras.push(""); });
+  return { tables: tables.filter((t) => t.length), text: paras.join("\n").replace(/\n{3,}/g, "\n\n").trim() };
+}
+/* جدول Word عناوينه من حقول العمل ← نص مرتب لـ«إدخال من نص»؛ غير كذا ← الاستيراد العادي */
+function docxTableToText(rows) {
+  const labels = ptxLabels(), head = rows[0].map((h) => ptxNorm(ptxClean(h)).trim());
+  const ids = head.map((h) => { const L = labels.find((x) => x.n === h) || labels.find((x) => h.startsWith(x.n)); return L ? L.id : ""; });
+  if (ids.filter(Boolean).length < 2) return "";
+  return rows.slice(1).filter((r) => r.some((c) => String(c).trim())).map((r) => r.map((c, i) => (String(c).trim() ? `${rows[0][i]}: ${String(c).replace(/\n+/g, " ").trim()}` : "")).filter(Boolean).join("\n")).join("\n\n");
+}
+async function impReadDocx(file) {
+  const st = impState(); st.busy = true; st.msg = ""; render();
+  try {
+    const d = await docxRead(file);
+    const tb = d.tables.find((t) => t.length > 1);
+    if (tb) { const tx = docxTableToText(tb); if (tx) { st.busy = false; st.open = false; S.ui.pwcTx = { step: "edit", text: tx }; ptxAction("ptx-preview", {}); return; } impSetRows(tb, `تمت قراءة جدول Word: ${tb.length - 1} صفًا.`); return; }
+    if (!d.text) throw new Error("ملف Word فاضي");
+    st.busy = false; st.open = false; S.ui.pwcTx = { step: "edit", text: d.text }; ptxAction("ptx-preview", {});
+  } catch (e) { impFail(e); }
+}
+
 /* b657: نافذة «بيانات العمل» — مواضيع مرتبة في بطاقات، وبدون تكرار العنوان */
 function pwcSubFix(h) { return String(h || "").replace(/<div class="subhead"[^>]*>([\s\S]*?)<\/div>/g, (m, t) => { const tx = t.replace(/<!--PAB-->/g, "").replace(/<[^>]+>/g, "").trim(); return /^(بيانات العمل|مستوى الإنجاز|الأرقام العامة للعمل)$/.test(tx) ? "" : `<div class="pwc-fsub">${t.replace(/<!--PAB-->/g, "")}</div>`; }); }
 const PWC_FG_DEF = { nums: 1, level: 1, exec: 0, cost: 0 };
@@ -917,12 +1234,12 @@ function pwProg(pid) { const list = (S.activeSectionId === "programs" && S.secti
 /* ===== b647: الأعمال والبرامج كبطاقات (التجريبي) — كل بطاقة: المنجز، وأزرار شاهد/تحليل/أداة قياس، والضغط يفتح العمل بحقوله كاملة في نافذة ===== */
 const PWC_ICONS = {
   /* b657: أيقونات المواضيع */
-  fgNums: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  fgLevel: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
-  fgExec: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8.5 14.5l2.2 2.2 4.8-4.8"/>',
-  fgCost: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>',
-  fgStar: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  fgNote: '<path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  fgNums: '<path d="M3 20h18" stroke="#c9a45c"/><rect x="4.5" y="11" width="3.5" height="9" rx="1" fill="currentColor" fill-opacity=".12"/><rect x="10.25" y="5" width="3.5" height="15" rx="1" fill="currentColor" fill-opacity=".12"/><rect x="16" y="13.5" width="3.5" height="6.5" rx="1" fill="currentColor" fill-opacity=".12"/><rect x="4.5" y="11" width="3.5" height="9" rx="1"/><rect x="10.25" y="5" width="3.5" height="15" rx="1"/><rect x="16" y="13.5" width="3.5" height="6.5" rx="1"/>',
+  fgLevel: '<path d="M3 17l6-6 4 4 8-8V17H3z" fill="currentColor" fill-opacity=".1" stroke="none"/><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6" stroke="#c9a45c"/>',
+  fgExec: '<rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="currentColor" fill-opacity=".1"/><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2.2 2.2 4.6-4.6" stroke="#c9a45c"/>',
+  fgCost: '<ellipse cx="12" cy="6" rx="7.5" ry="3" fill="#c9a45c" fill-opacity=".25"/><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6" stroke="#c9a45c"/>',
+  fgStar: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="#c9a45c" fill-opacity=".3"/><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  fgNote: '<path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z" fill="currentColor" fill-opacity=".1"/><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5" stroke="#c9a45c"/>',
   clip: '<path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3L18 10a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9L21 13"/>',
   chart: '<path d="M3 21h18"/><rect x="5" y="11" width="3.5" height="7" rx="1"/><rect x="10.25" y="6" width="3.5" height="12" rx="1"/><rect x="15.5" y="13" width="3.5" height="5" rx="1"/>',
   ruler: '<path d="M5 4h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-7a1 1 0 0 0-1 1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M4 8h2M4 12h3M4 16h2M8 4v2M12 4v3M16 4v2"/>',
@@ -936,7 +1253,7 @@ const PWC_ICONS = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 function pwcIco(n, sz, c) { return `<svg width="${sz || 16}" height="${sz || 16}" viewBox="0 0 24 24" fill="none" stroke="${c || "currentColor"}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">${PWC_ICONS[n] || ""}</svg>`; }
-function pwcView() { try { return localStorage.getItem("prs:pwc-view") === "list" ? "list" : "cards"; } catch (e) { return "cards"; } }
+function pwcView() { return "cards"; } /* b657: البطاقات دايم — انشال عرض «قائمة» */
 function pwcAnalysesOf(p) {
   const e = getCurrentReportEntry() || {}, live = S.activeSectionId === "analysis" && S.sectionDraft ? S.sectionDraft : null;
   const list = (live && live.programAnalyses) || (e.sections && e.sections.analysis && e.sections.analysis.data && e.sections.analysis.data.programAnalyses) || [];
@@ -977,7 +1294,7 @@ function pwcCardHtml(p, i, live) {
       ${String(p.notes || "").trim() ? `<div class="pwc-note">${E(String(p.notes).trim())}</div>` : ""}
     </div>
     <button type="button" class="pwc-review" ${live ? `data-action="pwc-view-full" data-pid="${E(p.id)}"` : "disabled"}>${pwcIco("eye", 15)} مراجعة العمل كامل</button>
-    <div class="pwc-acts pwc-acts2"><button type="button" class="pwc-act pwc-ma${!nA && !sk.an ? " need" : ""}" ${live ? `data-action="pwc-go" data-k="ma" data-pid="${E(p.id)}"` : "disabled"}><span class="pwc-mal">${pwcIco("chart", 15)}<span>القياس والتحليل</span></span><small class="pwc-mtag">${nT ? "أداة " + nT + " · " : ""}${nA ? "تحليل ✓" : sk.an ? "تحليل: ما يحتاج" : `<i class="pwc-need"></i> تحليل ناقص`}</small></button>${btn("ev", "clip", "شاهد", nE, !sk.ev)}</div>
+    <div class="pwc-acts pwc-acts2"><button type="button" class="pwc-act pwc-ma${!nA && !sk.an ? " need" : ""}" ${live ? `data-action="pwc-go" data-k="ma" data-pid="${E(p.id)}"` : "disabled"}><span class="pwc-mal">${pwcIco("chart", 15)}<span>القياس والتحليل</span></span><small class="pwc-mtag">${nT ? "أداة " + nT + " · " : ""}${nA ? "تحليل ✓" : sk.an ? "تحليل: ما يحتاج" : `<i class="pwc-need"></i> تحليل لم يُضف بعد`}</small></button>${btn("ev", "clip", "شاهد", nE, !sk.ev)}</div>
   </div>`;
 }
 function pwcGeneralCardHtml(live, demo) {
@@ -1030,7 +1347,7 @@ function pwcReviewModalHtml(d) {
   return pwcModalHtml("مراجعة العمل كامل", nm, body, pillBtn("إغلاق", { action: "pwc-close" }));
 }
 function pwcCardsHtml(items, live) {
-  return `<div class="pwc-grid">${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}${S.ui.pwcDemoGen ? pwcGeneralCardHtml(false, S.ui.pwcDemoGen) : live ? pwcGeneralCardHtml(true) : ""}${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}</div>`;
+  return `<div class="pwc-grid">${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}${S.ui.pwcDemoGen ? pwcGeneralCardHtml(false, S.ui.pwcDemoGen) : live ? pwcGeneralCardHtml(true) : ""}</div>`;
 }
 function pwcAllBtnsHtml() {
   const b = (k, ic, l) => `<button type="button" class="pwc-allb" data-action="pwc-all" data-k="${k}">${pwcIco(ic, 14)}<span>${l}</span></button>`;
@@ -1050,6 +1367,16 @@ function pwcEditModalHtml(schema, d) {
   const body = renderSchemaFieldsHtml(schema.fields, "programs", item.id, item, d) + pwcFG("fgNote", "ملاحظات (اختياري)", fieldWrap("", txt("programs", item.id, "notes", item.notes, "أي ملاحظات على هذا العمل", 70))); /* b657: القياس والتحليل والشواهد من أزرار البطاقة */
   const foot = `${pillBtn("حفظ والرجوع للأعمال", { action: "pwc-close" })}${list.indexOf(item) < list.length - 1 ? pillBtn("العمل التالي ←", { variant: "ghost", action: "pwc-next", data: { pid: item.id } }) : ""}`;
   return pwcModalHtml("بيانات العمل", nm, body, foot);
+}
+/* b657: عند «حفظ والتالي» — ملخص اللي باقي في كل عمل */
+function pwcNextMiss(list) { return (list || []).filter((p) => p && String(p.name || "").trim() && pwcMissKeys(p).length); }
+function pwcNextCheckHtml(d) {
+  if (!S.ui.pwcNextCheck) return "";
+  const ws = pwcNextMiss(d.programs || []);
+  if (!ws.length) return "";
+  const rows = ws.map((p) => `<div class="pwc-nc"><div class="pwc-nch"><b>${esc(String(p.name).trim())}</b><span style="flex:1"></span>${pillBtn("كمّلي", { variant: "ghost", action: "pwc-nc-go", data: { pid: p.id } })}</div><div class="pwc-ncl">${pwcMissKeys(p).map((k) => `<span class="pwc-ncc">${pwcIco(PWC_MISS[k][2], 14)}<span>${PWC_MISS[k][0]}</span><em>لم يُضف بعد</em><button type="button" data-action="pwc-skip" data-pid="${esc(p.id)}" data-k="${k}" data-r="1">لا ينطبق</button></span>`).join("")}</div></div>`).join("");
+  return pwcModalHtml(`<span style="color:#c9a45c;display:inline-flex">${pwcIco("alert", 17)}</span> باقي في ${ws.length} ${ws.length === 1 ? "عمل" : ws.length === 2 ? "عملين" : ws.length <= 10 ? "أعمال" : "عملًا"}`, "", `<div class="pwc-sm" style="margin:0 0 10px">كمّلي الناقص، أو اضغطي «لا ينطبق» على اللي ما يخص العمل، أو تابعي وكمّليها بعدين.</div>${rows}`,
+    `${pillBtn("تابعي للقسم التالي ←", { action: "pwc-nc-skip" })}${pillBtn("رجوع للأعمال", { variant: "ghost", action: "pwc-nc-close" })}`);
 }
 function pwcMissModalHtml(d) {
   const id = S.ui.pwMiss; if (!id) return "";
@@ -1106,7 +1433,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const belowMin = schema.minItems != null && items.length > 0 && items.length < schema.minItems;
   const minWarningHtml = belowMin ? `<div class="hint bad">أضيفي ${schema.minItems - items.length} ${schema.itemLabelPlural || schema.itemLabel} إضافية على الأقل لاستيفاء الحد الأدنى (${schema.minItems}).</div>` : "";
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
-  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${pwcAllBtnsHtml()}</div>${xlPanelHtml()}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}`;
+  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcAllBtnsHtml()}</div>${xlPanelHtml()}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
@@ -19114,7 +19441,7 @@ function xlPanelHtml() {
   const st = impState(); if (!st.open) return "";
   const rows = st.rows, head = rows ? (rows[0] || []).map((h, i) => String(h || "").trim() || "عمود " + (i + 1)) : [];
   const src = `<div class="imp-box"><div class="field"><label class="field-label">رابط جدول Google Sheets</label><div style="display:flex;gap:6px;"><input class="input" dir="ltr" id="xl-link" style="flex:1;min-width:0;" placeholder="https://docs.google.com/spreadsheets/..." value="${esc(st.link)}" /><button type="button" class="pill-btn pill-primary" data-action="xl-link" ${st.busy ? "disabled" : ""}>${st.busy ? "جارٍ القراءة…" : "قراءة"}</button></div></div>
-    <div class="field"><label class="field-label">أو ملف Excel / CSV</label><input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.tsv,.txt" class="input" /></div>
+    <div class="field"><label class="field-label">أو ملف Excel / CSV / Word</label><input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.tsv,.txt,.docx" class="input" /><div class="hint" style="margin-top:4px">ملف Word: لو فيه جدول عناوينه مثل حقول العمل ← ينتقل لـ«إدخال من نص» بالمعاينة. جدول ثاني ← ينستورد مثل Excel. نص ← ينتقل لـ«إدخال من نص».</div></div>
     <div class="field"><label class="field-label">أو الصقي الجدول</label><textarea class="input" rows="3" dir="auto" id="xl-paste" placeholder="انسخي الجدول مع صف العناوين">${esc(st.paste)}</textarea><button type="button" class="pill-btn pill-ghost" style="margin-top:6px;" data-action="xl-paste">قراءة الملصق</button></div></div>`;
   const msg = st.msg ? `<div class="hint" style="color:${st.ok ? "#3b6d11" : "#a32d2d"};margin:8px 0;">${esc(st.msg)}</div>` : "";
   let body = "";
@@ -19125,7 +19452,7 @@ function xlPanelHtml() {
     const bars = gs.map((x, i) => `<div class="imp-bar"><span>${esc(x.type)}</span><i style="width:${Math.round(((x.people || x.rows) / mx) * 100)}%;background:${ST_COL[i % ST_COL.length]}"></i><b>${fmtNum(x.people || x.rows)}</b></div>`).join("");
     body = `<div class="ach-l" style="margin-top:12px;">الأعمدة (عدّليها إن كان الاكتشاف غير صحيح)</div><div class="imp-maps">${maps}</div>${tbl}<div style="margin:8px 0;">${bars}</div><button type="button" class="next-btn" data-action="xl-apply">إنشاء ${fmtNum(gs.length)} عمل وبرنامج</button>`;
   }
-  return `<div class="card imp-panel no-print" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="color:#6b2337;">استيراد الأعمال من جدول</b><button type="button" class="pill-btn pill-ghost" data-action="xl-close">إغلاق</button></div>${src}${msg}${body}</div>`;
+  return `<div class="card imp-panel no-print" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="color:#6b2337;">استيراد من ملف أو جدول</b><button type="button" class="pill-btn pill-ghost" data-action="xl-close">إغلاق</button></div>${src}${msg}${body}</div>`;
 }
 async function impLoadXlsx() {
   if (window.XLSX) return window.XLSX;
@@ -19133,6 +19460,7 @@ async function impLoadXlsx() {
   return window.XLSX;
 }
 async function impReadFile(file) {
+  if (/\.docx$/i.test(file.name)) return impReadDocx(file);
   const st = impState(); st.busy = true; st.msg = ""; render();
   try {
     let rows;
@@ -27846,6 +28174,9 @@ function handleReportEditorAction(action, ds) {
       if (typeof autoSaveSchedule === "function") autoSaveSchedule();
       render(); return true;
     }
+    case "pwc-nc-close": S.ui.pwcNextCheck = false; render(); return true;
+    case "pwc-nc-go": S.ui.pwcNextCheck = false; S.ui.pwMiss = null; S.ui.pwView = ds.pid; render(); return true;
+    case "pwc-nc-skip": { S.ui.pwcNextCheck = false; S.ui.pwcNextOk = true; const b = document.querySelector('[data-action="section-next"]'); if (b) b.click(); else render(); return true; }
     case "pwc-fg": { const m = (S.ui.pwcFg = S.ui.pwcFg || {}), cur = m[ds.k] == null ? !!PWC_FG_DEF[ds.k] : !!m[ds.k]; m[ds.k] = !cur; render(); return true; }
     case "pwc-all": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
@@ -27875,8 +28206,10 @@ function handleReportEditorAction(action, ds) {
     case "pwc-edit": { S.ui.pwMiss = null; S.ui.pwView = null; S.ui.pwEdit = ds.pid; render(); return true; }
     case "pwc-view-full": { S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.pwView = ds.pid; render(); return true; }
     case "pwc-print": { try { document.body.classList.add("pwc-printing"); window.print(); setTimeout(() => document.body.classList.remove("pwc-printing"), 500); } catch (e) {} return true; }
-    case "pwc-close": { S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.pwView = null; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
-    case "pwc-add": { const it = EMPTY_ITEM_FACTORY.programs(); getItemList("programs").push(it); S.ui.pwEdit = it.id; S.ui.pwMiss = null; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
+    case "pwc-close": { S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.pwView = null; S.ui.pwcAddPick = false; S.ui.pwcTx = null; S.ui.pwcNextCheck = false; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
+    case "pwc-add": S.ui.pwcAddPick = true; render(); return true;
+    case "ptx-open": case "ptx-imp": case "ptx-close": case "ptx-tpl": case "ptx-preview": case "ptx-back": case "ptx-apply": case "ptx-noop": return ptxAction(action, ds);
+    case "pwc-add-manual": { S.ui.pwcAddPick = false; const it = EMPTY_ITEM_FACTORY.programs(); getItemList("programs").push(it); S.ui.pwEdit = it.id; S.ui.pwMiss = null; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
     case "pwc-next": { const it = pwProg(ds.pid); if (it && pwcMissKeys(it).length) { S.ui.pwEdit = null; S.ui.pwMiss = ds.pid; render(); return true; }
       const l = getItemList("programs"), ix = l.findIndex((x) => x.id === ds.pid); S.ui.pwEdit = ix >= 0 && ix < l.length - 1 ? l[ix + 1].id : null; render(); return true; }
     case "pwc-go-next": { const l = getItemList("programs"), ix = l.findIndex((x) => x.id === ds.pid); S.ui.pwMiss = null; S.ui.pwEdit = ix >= 0 && ix < l.length - 1 ? l[ix + 1].id : null; render(); return true; }
@@ -27982,6 +28315,10 @@ function handleReportEditorAction(action, ds) {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       { const l0 = activeReportSections(), i0 = l0.findIndex((s) => s.id === S.activeSectionId); if (i0 >= 0 && i0 < l0.length - 1 && secForwardBlocked(l0[i0 + 1].id)) return true; }
       if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
+      if (S.activeSectionId === "programs" && !S.ui.pwcNextOk && pwcNextMiss(getItemList("programs")).length) { S.ui.pwcNextCheck = true; render(); return true; }
+      S.ui.pwcNextOk = false; S.ui.pwcNextCheck = false;
+      /* b657: من الأعمال على طول للقسم الظاهر اللي بعدها — بدون خطوات أدوات القياس والتحليل */
+      if (S.activeSectionId === "programs" && pwcView() === "cards") { S.ui.progFocus = null; S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {}; S.ui.expandedRepeatItem.programs = null; const l1 = activeReportSections(), i1 = l1.findIndex((x) => x.id === "programs"); const nx = l1.slice(i1 + 1).find((x) => !SV_MERGED_IDS.includes(x.id)); if (nx) { if (secForwardBlocked(nx.id)) return true; openSection(nx.id); window.scrollTo(0, 0); } return true; }
       if (S.activeSectionId === "programs") { if (svMergeOn()) pfEnterFrom(getCurrentReportEntry().sections.programs && getCurrentReportEntry().sections.programs.data && getCurrentReportEntry().sections.programs.data.programs); S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {}; S.ui.expandedRepeatItem.programs = null; }
       if (svMergeOn() && S.activeSectionId === "evidence" && !S.ui.mpAsked) { S.ui.moreProg = true; render(); return true; }
       S.ui.mpAsked = false;

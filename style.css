@@ -2893,3 +2893,54 @@ button.pwc-fgc{margin-inline-start:auto;background:none;border:0;width:30px;heig
 button.pwc-fgc:hover{background:#f6ecef}
 .pwc-mb .pc-sect::before{width:30px;height:30px;border-radius:10px;background:#f6ecef;-webkit-mask:none;mask:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b2337' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.5'/%3E%3Cpath d='M3 10h18M9 10v10'/%3E%3C/svg%3E");background-size:17px;background-repeat:no-repeat;background-position:center}
 .pwc-mb .pc-sech{padding:10px 14px}
+/* b657: ملخص «باقي» قبل القسم التالي */
+.pwc-nc{border:1px solid #efe3e7;border-radius:14px;padding:10px 12px;margin:0 0 10px;background:#fff}
+.pwc-nch{display:flex;align-items:center;gap:8px;margin-bottom:8px}.pwc-nch b{color:#4a1626;font-size:14px}
+.pwc-nch .pill-btn{font-size:12px;padding:4px 12px;min-height:0}
+.pwc-ncl{display:flex;flex-wrap:wrap;gap:6px}
+.pwc-ncc{display:inline-flex;align-items:center;gap:6px;background:#fffaf0;border:1px dashed #dcc08a;border-radius:999px;padding:4px 6px 4px 10px;font-size:12.5px;color:#4a3a40}
+.pwc-ncc svg{color:#a07a2c}.pwc-ncc em{font-style:normal;font-size:11px;color:#a07a2c}
+.pwc-ncc button{border:1px solid #e6dde0;background:#fff;color:#7d7579;border-radius:999px;padding:2px 9px;font:inherit;font-size:11.5px;cursor:pointer;min-height:0}
+.pwc-ncc button:hover{background:#f3f1f2}
+/* b658: أيقونات بطبقتين + نافذة الإضافة + إدخال من نص */
+.ptx-t{border-radius:11px;background:linear-gradient(145deg,#fbf4f6,#f0e1e7);box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(107,35,55,.1);display:inline-grid;place-items:center;flex:none;color:#6b2337}
+.pwc-fgi{width:32px;height:32px;border-radius:11px;background:linear-gradient(145deg,#fbf4f6,#f0e1e7);box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(107,35,55,.1)}
+.pwc-mh .ptx-t{margin-inline-end:4px;vertical-align:middle}
+.ptx-opt{display:flex;gap:14px;align-items:center;width:100%;border:1px solid #efe3e7;border-radius:16px;padding:14px;margin-bottom:10px;background:#fff;font:inherit;text-align:start;cursor:pointer;min-height:0;transition:.15s}
+.ptx-opt:hover{border-color:#6b2337;background:#fcf7f8;box-shadow:0 0 0 3px #f3e4e9}
+.ptx-opt:hover .ptx-t{background:linear-gradient(145deg,#8a3450,#6b2337 55%,#4f1727);color:#fff;box-shadow:0 6px 14px -6px rgba(107,35,55,.55)}
+.ptx-opt b{display:block;font-size:14.5px;color:#4a1626}.ptx-opt small{font-size:12px;color:#8a7279}
+.ptx-new{font-style:normal;font-size:10.5px;background:#e6f3ec;color:#2f7a52;border-radius:999px;padding:1px 8px;margin-inline-start:6px;font-weight:700}
+.ptx-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.ptx-cp{display:inline-flex;align-items:center;gap:8px;border:1px solid #e6d8dd;background:#fff;border-radius:999px;padding:4px 12px 4px 5px;font:inherit;font-size:13px;font-weight:700;color:#6b2337;cursor:pointer;min-height:0}
+.ptx-cp .ptx-t{width:26px!important;height:26px!important;border-radius:999px}
+.ptx-ta{width:100%;min-height:300px;line-height:2;font-size:14px;resize:vertical}
+.ptx-h4{display:flex;align-items:center;gap:8px;margin:0 0 10px}.ptx-h4 b{font-size:14.5px;color:#4a1626}
+.ptx-st{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;border-radius:999px;padding:1px 9px;font-weight:700}
+.ptx-st.g{background:#e6f3ec;color:#2f7a52}.ptx-st.y{background:#fdf3e1;color:#a07a2c}.ptx-st.r{background:#fbeaea;color:#a32d2d}
+.ptx-auto{border:1px solid #d9ecdf;background:#f4faf6;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.ptx-auto h5,.ptx-unk h5{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:13px}.ptx-auto h5{color:#2f7a52}.ptx-auto h5 .ptx-t{color:#2f7a52}
+.ptx-auto div{font-size:12px;line-height:1.9;color:#3f5a48}
+.ptx-card{border:1px solid #efe3e7;border-radius:16px;overflow:hidden;margin-bottom:10px;background:#fff}
+.ptx-card.ptx-bad{border-style:dashed;border-color:#dcc08a}
+.ptx-ch{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fcf8f9;border-bottom:1px solid #f4ecef;flex-wrap:wrap}.ptx-ch b{font-size:15px;color:#4a1626}.ptx-ch em{font-style:normal;font-size:12px;color:#8a7279}
+.ptx-sec{display:flex;gap:10px;align-items:flex-start;padding:8px 14px;border-top:1px solid #f6eff1;font-size:12.5px}.ptx-ch+.ptx-sec{border-top:0}
+.ptx-sec .k{min-width:92px;font-weight:700;color:#6b2337;padding-top:5px}.ptx-sec .v{flex:1;padding-top:5px;line-height:1.8;min-width:0}
+.ptx-kv{display:inline-block;background:#faf6f7;border-radius:8px;padding:2px 9px;margin:0 0 4px 6px}.ptx-kv small{color:#8a7279}
+.ptx-mt{width:100%;border-collapse:collapse;font-size:12px}.ptx-mt th{background:#faf4f6;color:#7a5a66;font-weight:700;padding:4px 8px;text-align:center}.ptx-mt td{padding:4px 8px;text-align:center;border-top:1px solid #f4ecef}.ptx-mt th:first-child,.ptx-mt td:first-child{text-align:right}
+.ptx-fix{font-size:11px;color:#2f7a52;background:#eef7f1;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.ptx-tool+.ptx-tool{margin-top:6px;padding-top:6px;border-top:1px dashed #efe3e7}.ptx-tool small{color:#8a7279}
+.ptx-bars{display:grid;gap:5px;margin-top:6px}.ptx-bar{display:grid;grid-template-columns:minmax(0,1fr) 110px 38px;gap:8px;align-items:center;font-size:11.5px}
+.ptx-bar i{display:block;height:7px;border-radius:9px;background:#f1e6ea;position:relative;overflow:hidden}.ptx-bar i em{position:absolute;inset:0 auto 0 0;background:#6b2337;border-radius:9px}
+.ptx-warn{font-size:12px;color:#a07a2c;padding:10px 14px}
+.ptx-unk{border:1px dashed #dcc08a;background:#fffbf2;border-radius:14px;padding:10px 12px}.ptx-unk h5{color:#a07a2c}.ptx-unk h5 .ptx-t{color:#a07a2c}
+.ptx-ur{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #f1e4c8;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:12.5px}.ptx-ur span{flex:1;min-width:0}.ptx-ur small{color:#8a7279}
+.ptx-ur select{width:auto;min-height:32px;padding:3px 8px;font-size:12px}
+
+/* b659: بطاقات «بيانات العمل» بيضاء + أيقونة عنابية */
+.pwc-mb .pwc-fgh,.pwc-mb .pc-sech{background:#fff!important}
+.pwc-mb .pwc-fg,.pwc-mb .pc-sec{border-color:#ece6e8!important;box-shadow:0 1px 2px rgba(0,0,0,.04)!important}
+.pwc-mb .pwc-fgi,.pwc-mb .pc-sect::before{background:linear-gradient(145deg,#8a3450,#6b2337 60%,#561b2c)!important;box-shadow:0 4px 10px -4px rgba(107,35,55,.5)!important}
+.pwc-mb .pwc-fgi svg{color:#fff!important}.pwc-mb .pwc-fgi svg [stroke="#c9a45c"]{stroke:#e8c98a}
+.pwc-mb .pc-sect::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.5'/%3E%3Cpath d='M3 10h18M9 10v10' stroke='%23e8c98a'/%3E%3C/svg%3E"),linear-gradient(145deg,#8a3450,#6b2337 60%,#561b2c)!important;background-size:17px,cover!important;background-position:center!important;background-repeat:no-repeat!important}
+.pwc-mb .pwc-fgh b,.pwc-mb .pwc-fgbtn b,.pwc-mb .pc-sect{color:#3a2e35!important}
