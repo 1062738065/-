@@ -1389,7 +1389,7 @@ function pwcReviewModalHtml(d) {
   return pwcModalHtml("مراجعة العمل كامل", nm, body, pillBtn("إغلاق", { action: "pwc-close" }));
 }
 function pwcCardsHtml(items, live) {
-  return `<div class="pwc-grid">${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}${S.ui.pwcDemoGen ? pwcGeneralCardHtml(false, S.ui.pwcDemoGen) : live ? pwcGeneralCardHtml(true) : ""}</div>`;
+  return `<div class="pwc-grid">${S.ui.pwcDemoGen ? pwcGeneralCardHtml(false, S.ui.pwcDemoGen) : live ? pwcGeneralCardHtml(true) : ""}${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}</div>`;
 }
 function pwcAllBtnsHtml() {
   const b = (k, ic, l) => `<button type="button" class="pwc-allb" data-action="pwc-all" data-k="${k}">${pwcIco(ic, 14)}<span>${l}</span></button>`;
@@ -1475,7 +1475,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const belowMin = schema.minItems != null && items.length > 0 && items.length < schema.minItems;
   const minWarningHtml = belowMin ? `<div class="hint bad">أضيفي ${schema.minItems - items.length} ${schema.itemLabelPlural || schema.itemLabel} إضافية على الأقل لاستيفاء الحد الأدنى (${schema.minItems}).</div>` : "";
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
-  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcAllBtnsHtml()}</div>${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
+  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
@@ -19583,32 +19583,23 @@ function sectionEditorHtml(unit, report) {
   const d = S.sectionDraft || {};
   const shared = report.shared || {};
 
-  const impBtn = (section.id !== "basic" && section.id !== "review" && /ربع|سنوي|نصف|فصلي/.test(reportPeriodType(report) || "")) ? `<button data-action="imp-open" style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid ${BORDER};border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700;color:${ROSE};cursor:pointer;">${iconDownload(13, ROSE)} استيراد من تقارير سابقة</button>` : "";
-  const sharedBar = (section.id !== "basic" && (shared.periodType || shared.preparerName || impBtn)) ? `
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;"><div style="display:inline-flex;flex-wrap:wrap;gap:6px;background:#fdfbfa;border:1px solid ${BORDER};border-radius:999px;padding:4px 11px;font-size:11px;color:${SUBTLE}">
-      ${shared.periodType ? `<span>الفترة: <strong style="color:${INK}">${esc(shared.periodType)}</strong></span>` : ""}
-      ${shared.hijriYear ? `<span>· العام: <strong style="color:${INK}">${esc(shared.hijriYear)}${shared.hijriYearTo && shared.hijriYearTo !== shared.hijriYear ? " – " + esc(shared.hijriYearTo) : ""}</strong></span>` : ""}
-      ${shared.preparerName ? `<span>· أعدّته: <strong style="color:${INK}">${esc(preparersNames(shared))}</strong></span>` : ""}
-    </div>${impBtn}</div>` : "";
+  const impBtn = (section.id !== "basic" && section.id !== "review" && /ربع|سنوي|نصف|فصلي/.test(reportPeriodType(report) || "")) ? `<button data-action="imp-open" class="pwc-allb">${iconDownload(13, ROSE)}<span>استيراد من تقارير سابقة</span></button>` : "";
+  const metaBits = section.id === "basic" ? [] : [shared.periodType ? `<span><small>الفترة</small> ${esc(shared.periodType)}</span>` : "", shared.hijriYear ? `<span><small>العام</small> ${esc(shared.hijriYear)}${shared.hijriYearTo && shared.hijriYearTo !== shared.hijriYear ? " – " + esc(shared.hijriYearTo) : ""}</span>` : "", shared.preparerName ? `<span><small>أعدّته</small> ${esc(preparersNames(shared))}</span>` : ""].filter(Boolean);
+  const metaLine = metaBits.length ? `<div class="sh-meta">${metaBits.join('<i></i>')}</div>` : "";
+  const sharedBar = "";
 
   const fieldsHtml = renderSectionFields(section, d, unit, report) + (section.id === "review" ? "" : shapeBlocksEditorHtml(S.sectionDraft || d, section.id)) + (S.ui.shpOpen ? shapePickerHtml() : "") + (S.ui.moreProg ? `<div class="no-print" style="position:fixed;inset:0;background:rgba(40,20,30,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;"><div style="background:#fff;border-radius:18px;padding:22px;width:min(420px,100%);text-align:center;"><div style="font-size:17px;font-weight:800;color:#6b2337;margin-bottom:6px;">هل يوجد عمل أو برنامج آخر؟</div><div class="hint" style="margin-bottom:16px;">إن وُجد، نفتح لك عملًا جديدًا لتعبئته بنفس الخطوات.</div><div style="display:flex;gap:8px;"><button type="button" class="next-btn" style="flex:1;" data-action="mp-more">نعم، أضيف عملًا آخر</button><button type="button" class="pill-btn pill-ghost" style="flex:1;" data-action="mp-no">لا، التالي</button></div></div></div>` : "");
 
   if (S.ui.pwModalBack && (section.id === "tools" || section.id === "analysis" || section.id === "evidence")) return pwcSubModalWrap(section, fieldsHtml);
   return `
   <div class="card card-lg">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-      <button data-action="close-section" style="display:flex;align-items:center;gap:5px;background:none;border:none;color:${ROSE};font-size:12px;font-weight:700;cursor:pointer;padding:0;">${iconArrowRight(14, ROSE)} رجوع إلى تقاريري</button>
-      <span id="autosave-ind" style="font-size:11.5px;font-weight:700;color:${SUBTLE}">${S.sectionDraft ? "المسودة تُحفظ تلقائيًا" : ""}</span>
-      <span style="font-size:11px;color:${SUBTLE}">القسم ${sectionIndex + 1} من ${secList.length}</span>
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 18px;">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:42px;height:42px;border-radius:12px;background:${color.bg};display:flex;align-items:center;justify-content:center;">${iconLayers(20, color.fg)}</div>
-        <div style="min-width:0;"><div class="prs-title" style="font-size:17px;font-weight:800;">${esc(section.label)}</div>${SECTION_TITLE_NOTES[section.id] ? `<div class="sec-note" style="margin-right:0;min-width:0;">${esc(SECTION_TITLE_NOTES[section.id])}</div>` : ""}</div>
-      </div>
-      ${actionAllowed("toggle-section-completed") && autoSectionComplete(section.id, S.sectionDraft) === null && section.id === "basic" ? `<button data-action="toggle-section-completed" style="display:flex;align-items:center;gap:6px;background:${S.sectionCompleted ? GREEN_BG : "#fff"};border:1px solid ${S.sectionCompleted ? GREEN : BORDER};border-radius:999px;padding:6px 12px;cursor:pointer;font-size:11.5px;font-weight:700;color:${S.sectionCompleted ? GREEN : SUBTLE}">
+    <div class="sh-top no-print"><button type="button" class="sh-back" data-action="close-section">${iconArrowRight(13, ROSE)} رجوع إلى تقاريري</button><span style="flex:1"></span><span id="autosave-ind" class="sh-save">${S.sectionDraft ? "المسودة تُحفظ تلقائيًا" : ""}</span><span class="sh-step">القسم ${sectionIndex + 1} من ${secList.length}</span></div>
+    <div class="sh-head">
+      <div class="sh-ic">${iconLayers(20, "#fff")}</div>
+      <div class="sh-tt"><div class="prs-title sh-title">${esc(section.label)}</div>${SECTION_TITLE_NOTES[section.id] ? `<div class="sec-note" style="margin-right:0;min-width:0;">${esc(SECTION_TITLE_NOTES[section.id])}</div>` : ""}${metaLine}</div>
+      <div class="sh-acts">${impBtn}${section.id === "programs" && typeof pwcAllBtnsHtml === "function" ? pwcAllBtnsHtml() : ""}${actionAllowed("toggle-section-completed") && autoSectionComplete(section.id, S.sectionDraft) === null && section.id === "basic" ? `<button data-action="toggle-section-completed" style="display:flex;align-items:center;gap:6px;background:${S.sectionCompleted ? GREEN_BG : "#fff"};border:1px solid ${S.sectionCompleted ? GREEN : BORDER};border-radius:999px;padding:6px 12px;cursor:pointer;font-size:11.5px;font-weight:700;color:${S.sectionCompleted ? GREEN : SUBTLE}">
         ${S.sectionCompleted ? iconCheckCircle(14, GREEN) : iconCircle(14, SUBTLE)} ${S.sectionCompleted ? "مكتمل" : "تحديد كمكتمل"}
-      </button>` : ""}
+      </button>` : ""}</div>
     </div>
     ${(() => { const rn = report.sections && report.sections[section.id] && report.sections[section.id].reviewNote; return rn && REVIEW_NOTE_STATUSES.includes(report.status) ? `<div class="hint bad" style="margin-bottom:14px;text-align:right;line-height:1.9;"><strong>ملاحظة على هذا القسم${rn.by ? " من " + esc(rn.by) : ""}:</strong> ${esc(rn.text)}</div>` : ""; })()}
     ${S.ui.imp && S.ui.imp.open ? importModalHtml(unit, report) : ""}
