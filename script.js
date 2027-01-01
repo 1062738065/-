@@ -1143,6 +1143,13 @@ function pwcFG(ic, title, body, extra, cls, k) {
   const head = title ? (k ? `<div class="pwc-fgh pwc-fgt"><button type="button" class="pwc-fgbtn" data-action="pwc-fg" data-k="${k}" aria-expanded="${open}">${badge}<b>${title}</b></button>${open ? extra || "" : ""}<button type="button" class="pwc-fgc" data-action="pwc-fg" data-k="${k}" aria-label="${open ? "طي" : "فتح"}">${open ? "▴" : "▾"}</button></div>` : `<div class="pwc-fgh">${badge}<b>${title}</b><span style="flex:1"></span>${extra || ""}</div>`) : "";
   return `<section class="pwc-fg${cls ? " " + cls : ""}${open ? "" : " shut"}">${head}${open ? `<div class="pwc-fgb">${body}</div>` : ""}</section>`;
 }
+/* b681: ربط العمل بالهدف من داخل العمل — ينحفظ في الهدف نفسه (og.programIds) فيطلع من الجهتين */
+function pwGoalsFieldHtml(item) {
+  const rep = getCurrentReportEntry(), goals = (((((rep || {}).sections || {}).goals || {}).data || {}).goals) || [];
+  const ogs = []; goals.forEach((g) => (g.operationalGoals || []).forEach((og) => { if (og && String(og.name || "").trim()) ogs.push({ g, og }); }));
+  if (!ogs.length) return `<div class="hint" style="margin:0">ما فيه أهداف في قسم «الأهداف والمستهدفات» بعد. أضيفيها هناك وارجعي تربطينها.</div>`;
+  return `<div class="hint" style="margin:0 0 8px">اختاري الهدف أو الأهداف اللي يخدمها هذا العمل. الربط يطلع بعد داخل الهدف في «الأعمال المرتبطة بالهدف».</div><div style="display:flex;gap:6px;flex-wrap:wrap">${ogs.map(({ g, og }) => { const a = Array.isArray(og.programIds) && og.programIds.indexOf(item.id) !== -1; return `<button type="button" class="pill-btn ${a ? "pill-primary" : "pill-ghost"}" style="padding:4px 12px;font-size:12px;text-align:start" data-action="pw-goal-toggle" data-pid="${esc(item.id)}" data-gid="${esc(g.id)}" data-ogid="${esc(og.id)}" aria-pressed="${a}">${a ? "✓ " : ""}${esc(String(og.name).trim())}</button>`; }).join("")}</div>`;
+}
 function pwcGroupedFields(segs, take, item, d) {
   const units = progHasUnits(item);
   const basic = ["workType", "name", "goal"].map(take).join("") + (units ? (take("targetGroup"), "") : take("targetGroup"));
@@ -1155,7 +1162,7 @@ function pwcGroupedFields(segs, take, item, d) {
   const result = take("highlightResult");
   const cost = take("approvedCost");
   const exec = ["startDate", "location", "executingEntity", "executionStatus"].map(take).join("") + segs.map((q) => q.h).join("");
-  return pwcFG("", "", pwcSubFix(basic), "", "pwc-fg0") + stats + pwcFG("fgStar", "النتيجة", pwcSubFix(result)) + two + pwcFG("fgExec", "التنفيذ", pwcSubFix(exec), "", "", "exec") + pwcFG("fgCost", "التكلفة", pwcSubFix(cost), "", "", "cost");
+  return pwcFG("", "", pwcSubFix(basic), "", "pwc-fg0") + stats + pwcFG("fgStar", "النتيجة", pwcSubFix(result)) + pwcFG("target", "الأهداف المرتبطة", pwGoalsFieldHtml(item)) + two + pwcFG("fgExec", "التنفيذ", pwcSubFix(exec), "", "", "exec") + pwcFG("fgCost", "التكلفة", pwcSubFix(cost), "", "", "cost");
 }
 function renderProgramFields(fields, itemId, item, d) {
   const skip = ["targetCount", "actualBeneficiaries", "completionPercent", "countUnit", "achievedCount"], segs = [];
@@ -20270,6 +20277,15 @@ function evdLinkedCount(id) {
   return n;
 }
 /* b676: ملاحظة (اختياري) لكل شاهد — تنحفظ داخل التقرير (قسم الشواهد) مو في جدول الشواهد */
+function goalMiniHtml(g) {
+  const rep0 = getCurrentReportEntry();
+  return (g.operationalGoals || []).map((og) => {
+    const gm = goalLevelMeta(og.level), pct = og.level && og.percentage !== "" && og.percentage != null ? Math.max(0, Math.min(100, Number(og.percentage) || 0)) : null;
+    let tg0 = ""; try { const dd0 = (S.goalsDefinitions.operational || []).find((x) => x.name === og.name); tg0 = dd0 ? ogTargetForReport(dd0.id, S.currentUnitId, rep0) : ""; } catch (e) {}
+    const nEv0 = (og.evidenceLinks || []).length + ((og.evidenceAnswer && !og.evMigrated && String(og.evidenceAnswer).trim() && !(og.evidenceLinks || []).some((l) => l.kind === "repo")) ? 1 : 0);
+    return `<div class="og-block og-card og-mini" data-action="toggle-repeat-item" data-arr="goals" data-id="${esc(g.id)}"><div class="og-head"><div class="og-ring" style="--v:${pct == null ? 0 : pct};--c:${pct == null ? SUBTLE : gm.color}"><span>${pct == null ? "—" : pct + "٪"}</span></div><div class="og-ht"><b>${esc(og.name)}</b><small>${tg0 !== "" ? "المستهدف " + esc(tg0) + "٪ · " : ""}${nEv0 ? nEv0 + (nEv0 === 1 ? " دليل" : " أدلة") : "بلا أدلة بعد"}</small></div>${og.level ? badgeHtml(og.level, gm.color, gm.bg) : badgeHtml("لم يُقيَّم", SUBTLE, GRAY_BG)}<span class="og-chev">▾</span></div></div>`;
+  }).join("");
+}
 function evnNote(report, id) { try { const l = (((report || {}).sections || {}).evidence || {}).data; const a = (l && l.evidenceNotes) || []; const x = a.find((q) => q && q.id === id); return x ? String(x.notes || "").trim() : ""; } catch (e) { return ""; } }
 function evnFieldHtml(it) {
   if (S.activeSectionId !== "evidence" || !S.sectionDraft) return "";
@@ -20475,8 +20491,9 @@ function goalsSectionHtml(d) {
     const isOpen = goals.length === 1 || g.id === expandedId;
     const achieved = goalOverallAchieved(g);
     const achievedBadge = achieved ? `<span style="display:inline-flex;align-items:center;gap:4px;background:${GREEN_BG};color:${GREEN};border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;margin-inline-start:8px;">✅ منجز</span>` : "";
-    const head = `<div class="repeat-item-head" style="cursor:pointer;" data-action="toggle-repeat-item" data-arr="goals" data-id="${esc(g.id)}"><span class="repeat-item-title">الهدف ${i + 1}${isOpen ? "" : ` — ${esc((g.operationalGoals || []).map((x) => x.name).join("، "))}`}</span>${achievedBadge}${removeBtn("goals", g.id)}</div>`;
-    if (!isOpen) return `<div class="repeat-item">${head}</div>`;
+    /* b681: الهدف المطوي يطلع بطاقة فيها الدائرة ومستوى التحقق وعدد الأدلة بدل «منجز» */
+    const head = `<div class="repeat-item-head" style="cursor:pointer;" data-action="toggle-repeat-item" data-arr="goals" data-id="${esc(g.id)}"><span class="repeat-item-title">الهدف ${i + 1}${isOpen || (g.operationalGoals || []).length ? "" : " — لم يُختر هدف"}</span>${(g.operationalGoals || []).length ? "" : achievedBadge}${removeBtn("goals", g.id)}</div>`;
+    if (!isOpen) return `<div class="repeat-item gl-mini-wrap">${head}${goalMiniHtml(g)}</div>`;
     const ogHtml = (g.operationalGoals || []).map((og) => {
       const rep0 = getCurrentReportEntry(); if (ogAutoSync(rep0, og) && typeof autoSaveSchedule === "function") autoSaveSchedule(); ogApplyAuto(rep0, og, S.currentUnitId); const gm = goalLevelMeta(og.level), pct = og.level && og.percentage !== "" ? Math.max(0, Math.min(100, Number(og.percentage) || 0)) : null;
       const dd0 = (S.goalsDefinitions.operational || []).find((x) => x.name === og.name), tg0 = dd0 ? ogTargetForReport(dd0.id, S.currentUnitId, rep0) : "";
@@ -28142,6 +28159,14 @@ function handleDynamicGoalAction(action, ds) {
 function handleReportEditorAction(action, ds) {
   if (S.ui && S.ui.pwcAddDd && action !== "pwc-add-dd") S.ui.pwcAddDd = null;
   switch (action) {
+    case "pw-goal-toggle": {
+      const rep = getCurrentReportEntry(), sec = rep && rep.sections && rep.sections.goals; if (!sec) return true;
+      const data = JSON.parse(JSON.stringify(sec.data || {})), g = (data.goals || []).find((x) => x.id === ds.gid), og = g && (g.operationalGoals || []).find((x) => x.id === ds.ogid); if (!og) return true;
+      const a = Array.isArray(og.programIds) ? og.programIds.slice() : [], k = a.indexOf(ds.pid); if (k >= 0) a.splice(k, 1); else a.push(ds.pid); og.programIds = a;
+      try { if (typeof autoSaveFlush === "function") autoSaveFlush(); } catch (e) {}
+      persistSection("goals", data, sec.status === "completed" ? "completed" : (sec.status || "draft"));
+      render(); return true;
+    }
     case "evn-move": { const sel = document.getElementById("evn-dst"), d0 = S.sectionDraft || {}; if (!sel || !sel.value || !String(d0.notes || "").trim()) return true; const a = Array.isArray(d0.evidenceNotes) ? d0.evidenceNotes : (d0.evidenceNotes = []); let x = a.find((q) => q && q.id === sel.value); if (!x) { x = { id: sel.value, notes: "" }; a.push(x); } x.notes = String(x.notes || "").trim() ? x.notes + "\n" + d0.notes : d0.notes; d0.notes = ""; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true; }
     case "evn-open": S.ui.evnOpen = S.ui.evnOpen || {}; S.ui.evnOpen[ds.id] = true; render(); return true;
     case "pwc-add-dd": S.ui.pwcAddDd = S.ui.pwcAddDd === ds.arr ? null : ds.arr; render(); return true;

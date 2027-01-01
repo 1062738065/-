@@ -3150,3 +3150,6 @@ button.pwc-fgc:hover{background:#f6ecef}
 .pwc-mh>b{font-size:14px!important}
 .pwc-fgi{width:30px!important;height:30px!important}
 .pwc-fgi svg{width:15px;height:15px}
+/* b681: الهدف المطوي ببطاقة الدائرة */
+.gl-mini-wrap .og-mini{cursor:pointer;margin-top:10px}
+.gl-mini-wrap .og-mini:hover{box-shadow:0 4px 14px rgba(107,35,55,.10)}
