@@ -772,6 +772,30 @@ function renderSchemaFieldHtml(f, arrKey, itemId, value, customOptionsList, item
   return i < 0 ? h : h.slice(0, i) + `<div class="hint fh-tip">${esc(tip)}</div>` + h.slice(i);
 }
 let __PROG_SEG = false;
+/* b657: نافذة «بيانات العمل» — مواضيع مرتبة في بطاقات، وبدون تكرار العنوان */
+function pwcSubFix(h) { return String(h || "").replace(/<div class="subhead"[^>]*>([\s\S]*?)<\/div>/g, (m, t) => { const tx = t.replace(/<!--PAB-->/g, "").replace(/<[^>]+>/g, "").trim(); return /^(بيانات العمل|مستوى الإنجاز|الأرقام العامة للعمل)$/.test(tx) ? "" : `<div class="pwc-fsub">${t.replace(/<!--PAB-->/g, "")}</div>`; }); }
+const PWC_FG_DEF = { nums: 1, level: 1, exec: 0, cost: 0 };
+function pwcFG(ic, title, body, extra, cls, k) {
+  if (!String(body || "").trim()) return "";
+  const m = (S.ui.pwcFg = S.ui.pwcFg || {}), open = !k || (m[k] == null ? !!PWC_FG_DEF[k] : !!m[k]);
+  const badge = `<span class="pwc-fgi">${pwcIco(ic, 17)}</span>`;
+  const head = title ? (k ? `<div class="pwc-fgh pwc-fgt"><button type="button" class="pwc-fgbtn" data-action="pwc-fg" data-k="${k}" aria-expanded="${open}">${badge}<b>${title}</b></button>${open ? extra || "" : ""}<button type="button" class="pwc-fgc" data-action="pwc-fg" data-k="${k}" aria-label="${open ? "طي" : "فتح"}">${open ? "▴" : "▾"}</button></div>` : `<div class="pwc-fgh">${badge}<b>${title}</b><span style="flex:1"></span>${extra || ""}</div>`) : "";
+  return `<section class="pwc-fg${cls ? " " + cls : ""}${open ? "" : " shut"}">${head}${open ? `<div class="pwc-fgb">${body}</div>` : ""}</section>`;
+}
+function pwcGroupedFields(segs, take, item, d) {
+  const units = progHasUnits(item);
+  const basic = ["workType", "name", "goal"].map(take).join("") + (units ? (take("targetGroup"), "") : take("targetGroup"));
+  const stats = pcItemStatsHtml0(item, d);
+  const f = (id, label) => fieldWrap(label, progLiveWrap({ id }, item));
+  const nums = units ? "" : `<div class="hint" style="margin:0 0 8px">تُحسب تلقائيًا من «ماذا نعدّ؟»، وإن ما اخترتي بنود فاكتبيها هنا.</div>${f("targetCount", "العدد المستهدف")}${f("actualBeneficiaries", "عدد المستفيدات الفعلي")}${f("completionPercent", "نسبة الإنجاز")}`;
+  let pab = { btn: "", body: "" }; try { pab = paBlockHtml(item); } catch (e) {}
+  const level = ["attendeesCount", "registeredCount", "attendanceRate"].map(take).join("") + pab.body;
+  const two = nums ? `<div class="pwc-two">${pwcFG("fgNums", "الأرقام العامة للعمل", nums, "", "", "nums")}${pwcFG("fgLevel", "مستوى الإنجاز", pwcSubFix(level), pab.btn, "", "level")}</div>` : pwcFG("fgLevel", "مستوى الإنجاز", pwcSubFix(level), pab.btn, "", "level");
+  const result = take("highlightResult");
+  const cost = take("approvedCost");
+  const exec = ["startDate", "location", "executingEntity", "executionStatus"].map(take).join("") + segs.map((q) => q.h).join("");
+  return pwcFG("", "", pwcSubFix(basic), "", "pwc-fg0") + stats + pwcFG("fgStar", "النتيجة", pwcSubFix(result)) + two + pwcFG("fgExec", "التنفيذ", pwcSubFix(exec), "", "", "exec") + pwcFG("fgCost", "التكلفة", pwcSubFix(cost), "", "", "cost");
+}
 function renderProgramFields(fields, itemId, item, d) {
   const skip = ["targetCount", "actualBeneficiaries", "completionPercent", "countUnit", "achievedCount"], segs = [];
   let i = 0, pending = "";
@@ -794,6 +818,7 @@ function renderProgramFields(fields, itemId, item, d) {
     segs.push({ id: f.id, h });
   }
   const take = (id) => { const k = segs.findIndex((q) => q.id === id); return k >= 0 ? segs.splice(k, 1)[0].h : ""; };
+  if (S.ui && S.ui.pwEdit === itemId && pwcView() === "cards") return pwcGroupedFields(segs, take, item, d);
   const tgH = take("targetGroup"); /* b653: الفئة المستهدفة تختفي لو فيه «ماذا نعدّ؟» (الفئة من جدوله) */
   let out = ["workType", "name", "goal"].map(take).join("") + (progHasUnits(item) ? "" : tgH);
   out += pcItemStatsHtml(item, d);
@@ -891,6 +916,13 @@ function pwSaveTo(secId, key, item) {
 function pwProg(pid) { const list = (S.activeSectionId === "programs" && S.sectionDraft && S.sectionDraft.programs) || []; return list.find((x) => x.id === pid); }
 /* ===== b647: الأعمال والبرامج كبطاقات (التجريبي) — كل بطاقة: المنجز، وأزرار شاهد/تحليل/أداة قياس، والضغط يفتح العمل بحقوله كاملة في نافذة ===== */
 const PWC_ICONS = {
+  /* b657: أيقونات المواضيع */
+  fgNums: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  fgLevel: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  fgExec: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8.5 14.5l2.2 2.2 4.8-4.8"/>',
+  fgCost: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>',
+  fgStar: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  fgNote: '<path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
   clip: '<path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3L18 10a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9L21 13"/>',
   chart: '<path d="M3 21h18"/><rect x="5" y="11" width="3.5" height="7" rx="1"/><rect x="10.25" y="6" width="3.5" height="12" rx="1"/><rect x="15.5" y="13" width="3.5" height="5" rx="1"/>',
   ruler: '<path d="M5 4h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-7a1 1 0 0 0-1 1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M4 8h2M4 12h3M4 16h2M8 4v2M12 4v3M16 4v2"/>',
@@ -1000,6 +1032,10 @@ function pwcReviewModalHtml(d) {
 function pwcCardsHtml(items, live) {
   return `<div class="pwc-grid">${items.map((p, i) => pwcCardHtml(p, i, live)).join("")}${S.ui.pwcDemoGen ? pwcGeneralCardHtml(false, S.ui.pwcDemoGen) : live ? pwcGeneralCardHtml(true) : ""}${live ? `<button type="button" class="pwc-add" data-action="pwc-add">${pwcIco("plus", 26)}<span>إضافة عمل / برنامج</span></button>` : ""}</div>`;
 }
+function pwcAllBtnsHtml() {
+  const b = (k, ic, l) => `<button type="button" class="pwc-allb" data-action="pwc-all" data-k="${k}">${pwcIco(ic, 14)}<span>${l}</span></button>`;
+  return `<div class="pwc-alls no-print">${b("tools", "ruler", "كل أدوات القياس")}${b("analysis", "chart", "كل التحليلات")}</div>`;
+}
 function pwcToggleHtml() {
   const v = pwcView();
   return `<div class="pwc-seg no-print"><button type="button" data-action="pwc-view" data-v="cards" class="${v === "cards" ? "on" : ""}">${pwcIco("grid", 14)} بطاقات</button><button type="button" data-action="pwc-view" data-v="list" class="${v === "list" ? "on" : ""}">${pwcIco("list", 14)} قائمة</button></div>`;
@@ -1011,7 +1047,7 @@ function pwcEditModalHtml(schema, d) {
   const id = S.ui.pwEdit; if (!id) return "";
   const list = d.programs || [], item = list.find((x) => x.id === id); if (!item) return "";
   const nm = String(item.name || "").trim();
-  const body = renderSchemaFieldsHtml(schema.fields, "programs", item.id, item, d) + `<div style="margin-top:14px">${fieldWrap("ملاحظات (اختياري)", txt("programs", item.id, "notes", item.notes, "أي ملاحظات على هذا العمل", 70))}</div>` + pwBlockHtml(item);
+  const body = renderSchemaFieldsHtml(schema.fields, "programs", item.id, item, d) + pwcFG("fgNote", "ملاحظات (اختياري)", fieldWrap("", txt("programs", item.id, "notes", item.notes, "أي ملاحظات على هذا العمل", 70))); /* b657: القياس والتحليل والشواهد من أزرار البطاقة */
   const foot = `${pillBtn("حفظ والرجوع للأعمال", { action: "pwc-close" })}${list.indexOf(item) < list.length - 1 ? pillBtn("العمل التالي ←", { variant: "ghost", action: "pwc-next", data: { pid: item.id } }) : ""}`;
   return pwcModalHtml("بيانات العمل", nm, body, foot);
 }
@@ -1070,7 +1106,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const belowMin = schema.minItems != null && items.length > 0 && items.length < schema.minItems;
   const minWarningHtml = belowMin ? `<div class="hint bad">أضيفي ${schema.minItems - items.length} ${schema.itemLabelPlural || schema.itemLabel} إضافية على الأقل لاستيفاء الحد الأدنى (${schema.minItems}).</div>` : "";
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
-  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}</div>${xlPanelHtml()}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}`;
+  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${pwcAllBtnsHtml()}</div>${xlPanelHtml()}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
@@ -19132,6 +19168,11 @@ function impAction(action, ds) {
 }
 function svMeasureTabsHtml(report, unitId) {
   if (!svInMeasureGroup(S.activeSectionId)) return "";
+  /* b656: في عرض البطاقات ما فيه شريط خطوات — الوصول من البطاقات وأزرار «الكل» */
+  if (pwcView() === "cards") {
+    if (S.activeSectionId === "programs") return pfBannerHtml();
+    if (!S.ui.progFocus) return `<div class="no-print pwc-allbar"><button type="button" class="pill-btn pill-ghost" data-action="sv-tab" data-section="programs">↩ رجوع للأعمال والبرامج</button><b>${S.activeSectionId === "tools" ? "كل أدوات القياس" : "كل التحليلات"}</b></div>`;
+  }
   const ids = reportSectionsNav(report, unitId).map((x) => x.id).filter((id) => svInMeasureGroup(id));
   const cur = ids.indexOf(S.activeSectionId);
   const stepHtml = ids.map((id, k) => {
@@ -27804,6 +27845,13 @@ function handleReportEditorAction(action, ds) {
       progSync(it);
       if (typeof autoSaveSchedule === "function") autoSaveSchedule();
       render(); return true;
+    }
+    case "pwc-fg": { const m = (S.ui.pwcFg = S.ui.pwcFg || {}), cur = m[ds.k] == null ? !!PWC_FG_DEF[ds.k] : !!m[ds.k]; m[ds.k] = !cur; render(); return true; }
+    case "pwc-all": {
+      clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
+      if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
+      S.ui.progFocus = null; S.ui.evdProg = ""; S.ui.evdForm = null; S.ui.pwModalBack = null; S.ui.pwcGenMode = null; S.ui.pwcMA = null; S.ui.pwcFromMA = null; S.ui.pwEdit = null; S.ui.pwMiss = null; S.ui.pwView = null;
+      openSection(ds.k); window.scrollTo(0, 0); return true;
     }
     case "sv-tab": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;

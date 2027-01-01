@@ -2843,3 +2843,53 @@ html body table.smc-t td:first-child,html body table.smc-t th:first-child{text-a
 .pwc-nat{font-size:12.5px;color:#9a9196}
 .pwc-sw{margin-top:8px;display:flex;justify-content:flex-start}
 .pwc-sw .pill-btn{font-size:12px;padding:5px 12px;min-height:0}
+/* b656: أزرار «الكل» فوق البطاقات بدل شريط الخطوات */
+.pwc-alls{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+.pwc-allb{display:inline-flex;align-items:center;gap:6px;border:1px solid #ecdfe3;background:#fff;color:#6b2337;border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;min-height:0}
+.pwc-allb:hover{background:#fbf3f5;border-color:#e2cdd4}
+.pwc-allbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}.pwc-allbar b{color:#4a1626;font-size:15px}
+/* b657: مواضيع «بيانات العمل» في بطاقات */
+.pwc-mb .pwc-fg{border:1px solid #efe3e7;border-radius:16px;background:#fff;margin:0 0 14px;box-shadow:0 1px 3px rgba(107,35,55,.05)}
+.pwc-mb .pwc-fg0{border:0;box-shadow:none;background:none;margin-bottom:6px}.pwc-mb .pwc-fg0 .pwc-fgb{padding:0}
+.pwc-fgh{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid #f4ecef;background:#fcf8f9;border-radius:16px 16px 0 0}
+.pwc-fgh svg{color:#c9a45c;flex:none}.pwc-fgh b{font-size:14.5px;color:#6b2337;font-weight:700}
+.pwc-fgh .pill-btn{font-size:12px!important;padding:4px 12px!important}
+.pwc-fgb{padding:12px 16px 4px}
+.pwc-fsub{font-size:13px;font-weight:700;color:#7a5a66;margin:6px 0 6px}
+.pwc-mb .pwc-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.pwc-mb .pwc-two .pwc-fg{margin:0 0 14px}
+.pwc-mb .pwc-two .row-flex,.pwc-mb .pwc-two .row-3{display:grid!important;grid-template-columns:1fr!important;gap:0}
+.pwc-mb .pwc-two .row-flex>*{width:auto!important;min-width:0}
+.pwc-mb .pc-sec{margin:0 0 14px}
+@media (max-width:760px){.pwc-mb .pwc-two{grid-template-columns:1fr}}
+.pwc-mb .pwc-two .row-flex.row-3{grid-template-columns:1fr 1fr!important;gap:0 12px}
+.pwc-fgt{padding:0 12px 0 0}.pwc-fgbtn{flex:1;display:flex;align-items:center;gap:8px;background:none;border:0;padding:11px 4px 11px 16px;font:inherit;cursor:pointer;text-align:start;min-height:0}
+.pwc-fgbtn svg{color:#c9a45c;flex:none}.pwc-fgbtn b{font-size:14.5px;color:#6b2337;font-weight:700;flex:1}.pwc-fgc{color:#6b2337;font-size:13px}
+.pwc-mb .pwc-fg.shut .pwc-fgh{border-bottom:0;border-radius:16px}
+.pwc-fgt .pill-btn{margin-inline-start:8px}
+/* b657: «إحصائية الإنجاز (ماذا نعدّ؟)» بنفس شكل بطاقات المواضيع */
+.pwc-mb .pc-sec{border:1px solid #efe3e7;border-radius:16px;box-shadow:0 1px 3px rgba(107,35,55,.05)}
+.pwc-mb .pc-sech{background:#fcf8f9!important;padding:12px 16px;gap:10px;border-bottom:1px solid transparent}
+.pwc-mb .pc-sech[aria-expanded="true"],.pwc-mb .pc-sec:has(.pc-secb) .pc-sech{border-bottom-color:#f4ecef}
+.pwc-mb .pc-sect{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;color:#6b2337}
+.pwc-mb .pc-sect::before{content:"";width:16px;height:16px;flex:none;background:#c9a45c;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M9 10v10'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M9 10v10'/%3E%3C/svg%3E") center/contain no-repeat}
+.pwc-mb .pc-sc{background:#fff;border-color:#efe3e7;color:#4a3a40;font-weight:600}
+.pwc-mb .pc-sech .hint{color:#a89aa0!important}
+.pwc-mb .pc-sch{color:#6b2337;font-size:13px;margin-inline-start:auto}
+.pwc-mb .pc-secb{padding:12px 16px}
+/* b657: الأرقام العامة أضيق، ومستوى الإنجاز أعرض، وبنفس الطول */
+.pwc-mb .pwc-two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:stretch;margin-bottom:14px}
+.pwc-mb .pwc-two .pwc-fg{margin:0;height:100%;display:flex;flex-direction:column}
+.pwc-mb .pwc-two .pwc-fg+.pwc-fg .row-flex{grid-template-columns:1fr 1fr!important;gap:0 12px}
+@media (max-width:760px){.pwc-mb .pwc-two{grid-template-columns:1fr}.pwc-mb .pwc-two .pwc-fg{height:auto}}
+/* b657: أيقونات في دائرة هادئة + السهم في الطرف */
+.pwc-fgi{width:30px;height:30px;border-radius:10px;background:#f6ecef;color:#6b2337;display:inline-grid;place-items:center;flex:none}
+.pwc-fgi svg{color:#6b2337!important}
+.pwc-fgh{gap:10px;padding:10px 14px}
+.pwc-fgt{padding:0 14px 0 10px}
+.pwc-fgbtn{flex:0 1 auto;padding:10px 0;gap:10px}.pwc-fgbtn b{flex:none}
+.pwc-fgt .pill-btn{margin:0}
+button.pwc-fgc{margin-inline-start:auto;background:none;border:0;width:30px;height:30px;border-radius:8px;color:#6b2337;font-size:13px;cursor:pointer;min-height:0;padding:0}
+button.pwc-fgc:hover{background:#f6ecef}
+.pwc-mb .pc-sect::before{width:30px;height:30px;border-radius:10px;background:#f6ecef;-webkit-mask:none;mask:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b2337' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.5'/%3E%3Cpath d='M3 10h18M9 10v10'/%3E%3C/svg%3E");background-size:17px;background-repeat:no-repeat;background-position:center}
+.pwc-mb .pc-sech{padding:10px 14px}
