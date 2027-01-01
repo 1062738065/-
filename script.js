@@ -19236,14 +19236,14 @@ function phaseSidebarHtml(report) {
     </button>`;
   }).join("");
   const pg = computeProgress(report, S.currentUnitId);
-  const head = collapsed ? "" : `<div class="sb-h"><div class="sb-ht"><b>أقسام التقرير</b>${sbCanEditSecs() ? `<button type="button" class="sb-eb${editing ? " on" : ""}" data-action="sb-sec-edit" title="إظهار وإخفاء الأقسام">${iconLayers(13, editing ? "#fff" : "#6b2337")}<span>إظهار وإخفاء</span></button>` : ""}</div>
+  const head = collapsed ? "" : `<div class="sb-h"><div class="sb-ht"><b>أقسام التقرير</b>${sbCanEditSecs() ? `<button type="button" class="sb-eb${editing ? " on" : ""}" data-action="sb-sec-edit" title="إظهار وإخفاء الأقسام">${iconLayers(13, editing ? "#fff" : "#6b2337")}<span class="sb-ebt">إخفاء</span></button>` : ""}<button class="icon-btn sb-col" style="border:1px solid ${BORDER}" data-action="toggle-phase-collapse" aria-label="طي">${iconChevronLeft(13)}</button></div>
       <div class="sb-pg"><div class="sb-bar"><i style="width:${pg.percent}%"></i></div><span>${pg.percent}%</span></div>
       <div class="sb-leg"><span><i class="g"></i>${pg.completed} مكتمل</span><span><i class="y"></i>${pg.drafted} ناقص</span><span><i class="n"></i>${pg.total - pg.completed - pg.drafted} لم يبدأ</span></div></div>`;
   return `
     <div class="phase-sidebar sb-new ${collapsed ? "collapsed" : ""} ${S.mobilePhaseOpen ? "mobile-open" : ""}">
       <div style="display:flex;align-items:flex-start;justify-content:${collapsed ? "center" : "space-between"};gap:8px;margin-bottom:12px;">
         ${head}
-        <button class="icon-btn" style="border:1px solid ${BORDER};flex:none" data-action="toggle-phase-collapse">${collapsed ? iconChevronRight(13) : iconChevronLeft(13)}</button>
+        ${collapsed ? `<button class="icon-btn" style="border:1px solid ${BORDER};flex:none" data-action="toggle-phase-collapse">${iconChevronRight(13)}</button>` : ""}
       </div>
       ${editing ? sbEditListHtml(report) : `<div class="sb-list" style="display:flex;flex-direction:column;gap:${collapsed ? 8 : 3}px;">${rows}</div>`}
     </div>`;

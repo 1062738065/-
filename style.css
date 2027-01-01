@@ -3005,3 +3005,18 @@ button.pwc-fgc:hover{background:#f6ecef}
 .sb-pt{border:1px solid #eadfe3;background:#fff;color:#6b2337;border-radius:999px;padding:4px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;min-height:0}
 .sb-pt.on{background:#6b2337;border-color:#6b2337;color:#fff}.sb-pt em{font-style:normal;font-size:10px;background:#fdf3e1;color:#a07a2c;border-radius:999px;padding:0 5px}
 .sb-pt.on em{background:rgba(255,255,255,.25);color:#fff}
+/* b663: شريط الأقسام أصغر، وبدون تداخل فوق */
+.sb-new>div:first-child{align-items:center!important}
+.sb-new .sb-h{min-width:0;overflow:hidden}
+.sb-new .icon-btn{width:30px;height:30px;min-height:0}
+.sb-ht{margin-bottom:8px;gap:6px}.sb-ht b{font-size:13px}
+.sb-eb{padding:3px 8px;font-size:11px;gap:4px;flex:none}
+.sb-pg span{font-size:11px;min-width:30px}.sb-bar{height:6px}
+.sb-leg{font-size:10.5px;gap:8px;margin-top:6px}
+.sb-new .sb-list{padding-top:8px}
+.sb-new .sb-r{padding:6px 6px!important;gap:8px;border-radius:10px}
+.sb-n{width:21px;height:21px;font-size:10px;border-width:1.3px}.sb-n svg{width:11px;height:11px}
+.sb-l{font-size:11.5px;line-height:1.45}
+.sb-st,.sb-note{font-size:9.5px;padding:0 6px}
+.sb-er{padding:5px 7px}.sb-el{font-size:11.5px}.sb-sw{width:30px;height:18px}.sb-sw i{width:12px;height:12px}.sb-sw.on i{right:15px}
+.sb-col{flex:none;width:28px!important;height:28px!important}
