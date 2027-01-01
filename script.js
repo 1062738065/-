@@ -19209,32 +19209,43 @@ function multiSelectDropdownHtml(fieldKey, options, values, placeholder, extra) 
 }
 
 /* =============================== Report layout: phases sidebar =============== */
+function sbCanEditSecs() { return !!S.currentUnitId && (!!S.isAdmin || !(S.isDepartmentUser || S.isOfficeUser || S.isExecutive)); }
+/* b662: شريط «أقسام التقرير» بتنسيق جديد + إظهار/إخفاء الأقسام من هنا = «الإعدادات ← الأقسام ← أقسام التقرير حسب نوع الفترة» للوحدة */
+function sbEditListHtml(report) {
+  const cur = reportPeriodType(report) || PERIOD_TYPES[0], pt = cur, off = unitSectionsOff(S.currentUnitId, pt);
+  const pills = `<div class="sb-pts">${PERIOD_TYPES.map((x) => { const n = unitSectionsOff(S.currentUnitId, x).filter((id) => !SECTIONS_ALWAYS.includes(id) && SECTIONS.some((sc) => sc.id === id)).length; return `<button type="button" class="sb-pt${x === pt ? " on" : ""}" data-action="sb-sec-pt" data-pt="${esc(x)}">${esc(x)}${x === cur ? " ·" : ""}${n ? ` <em>${n}</em>` : ""}</button>`; }).join("")}</div>`;
+  const list = SECTIONS.filter((sc) => !(svMergeOn() && SV_MERGED_IDS.includes(sc.id)));
+  const rows = list.map((sc) => { const locked = SECTIONS_ALWAYS.includes(sc.id), on = locked || !off.includes(sc.id); const lb = svMergeOn() && sc.id === "programs" ? svRelabel(sc).label : sc.label; return `<div class="sb-er${on ? "" : " off"}"><button type="button" class="sb-sw${on ? " on" : ""}${locked ? " lk" : ""}" data-action="sb-sec-toggle" data-sid="${esc(sc.id)}" data-pt="${esc(pt)}" ${locked ? "disabled" : ""} aria-pressed="${on}"><i></i></button><span class="sb-el">${esc(lb)}</span>${locked ? `<small class="sb-lk">دائمًا</small>` : ""}</div>`; }).join("");
+  return `<div class="sb-ewarn">${iconLayers(13, "#a07a2c")}<span>أقسام تقارير «${esc(pt)}» لهذي الوحدة${pt === cur ? " (نوع هذا التقرير)" : ""} — نفس «الإعدادات ← الأقسام». المخفي ما ينحذف منه شيء ويرجع لما تظهرينه.</span></div><div class="sb-elist">${rows}</div><button type="button" class="sb-done" data-action="sb-sec-edit">تم</button>`;
+}
 function phaseSidebarHtml(report) {
-  const collapsed = S.phaseCollapsed;
+  const collapsed = S.phaseCollapsed, editing = !collapsed && S.ui && S.ui.sbEdit && sbCanEditSecs();
   const rows = reportSections(report, S.currentUnitId).map((section, i) => {
     const status = sectionStatus(report, section.id);
     const meta = statusMeta(status);
     const isActive = S.activeSectionId === section.id || (section.id === "programs" && svInMeasureGroup(S.activeSectionId));
     const isDone = status === "completed";
     if (collapsed) {
-      return `<button class="phase-row-btn" style="width:40px;height:40px;border-radius:11px;background:${isActive ? ROSE : isDone ? GREEN_BG : "#fff"};justify-content:center;margin:0 auto;" data-action="select-section" data-section="${section.id}" title="${esc(section.label)}">${isDone && !isActive ? iconCheck(15, GREEN) : iconDocument(15, isActive ? "#fff" : SUBTLE)}</button>`;
+      return `<button class="phase-row-btn sb-c${isActive ? " on" : isDone ? " done" : status === "draft" ? " part" : ""}" data-action="select-section" data-section="${section.id}" title="${esc(section.label)}">${isDone && !isActive ? iconCheck(14, "#2f7a52") : `<b>${i + 1}</b>`}</button>`;
     }
-    return `<button class="phase-section-btn ${isActive ? "active" : ""}" style="padding:9px 8px;" data-action="select-section" data-section="${section.id}">
-      ${isDone ? iconCheckCircle(13, isActive ? "#fff" : GREEN) : iconDocument(13, isActive ? "#fff" : SUBTLE)}
-      <span class="dot" style="background:${isActive ? "#fff" : meta.color}"></span>
-      <span class="sec-label" style="flex:1;font-size:12px;font-weight:${isActive ? 700 : 500};color:${isActive ? "#fff" : INK};text-align:right;">${i + 1}. ${esc(section.label)}</span>
-      ${status !== "not_started" ? `<span class="sec-st" style="font-size:9.5px;font-weight:800;border-radius:8px;padding:1px 7px;background:${isActive ? "rgba(255,255,255,.25)" : meta.bg};color:${isActive ? "#fff" : meta.color};">${meta.label}</span>` : ""}
-      ${REVIEW_NOTE_STATUSES.includes(report.status) && report.sections && report.sections[section.id] && report.sections[section.id].reviewNote ? `<span style="font-size:9.5px;font-weight:800;background:${DANGER_BG};color:${DANGER};border-radius:999px;padding:1px 7px;">ملاحظة</span>` : ""}
+    const note = REVIEW_NOTE_STATUSES.includes(report.status) && report.sections && report.sections[section.id] && report.sections[section.id].reviewNote;
+    return `<button class="phase-section-btn sb-r${isActive ? " active" : ""}${isDone ? " done" : status === "draft" ? " part" : ""}" data-action="select-section" data-section="${section.id}">
+      <span class="sb-n">${isDone ? iconCheck(12, isActive ? "#6b2337" : "#fff") : i + 1}</span>
+      <span class="sec-label sb-l">${esc(section.label)}</span>
+      ${note ? `<span class="sb-note">ملاحظة</span>` : status === "draft" ? `<span class="sb-st">ناقص</span>` : ""}
     </button>`;
   }).join("");
-
+  const pg = computeProgress(report, S.currentUnitId);
+  const head = collapsed ? "" : `<div class="sb-h"><div class="sb-ht"><b>أقسام التقرير</b>${sbCanEditSecs() ? `<button type="button" class="sb-eb${editing ? " on" : ""}" data-action="sb-sec-edit" title="إظهار وإخفاء الأقسام">${iconLayers(13, editing ? "#fff" : "#6b2337")}<span>إظهار وإخفاء</span></button>` : ""}</div>
+      <div class="sb-pg"><div class="sb-bar"><i style="width:${pg.percent}%"></i></div><span>${pg.percent}%</span></div>
+      <div class="sb-leg"><span><i class="g"></i>${pg.completed} مكتمل</span><span><i class="y"></i>${pg.drafted} ناقص</span><span><i class="n"></i>${pg.total - pg.completed - pg.drafted} لم يبدأ</span></div></div>`;
   return `
-    <div class="phase-sidebar ${collapsed ? "collapsed" : ""} ${S.mobilePhaseOpen ? "mobile-open" : ""}">
-      <div style="display:flex;align-items:center;justify-content:${collapsed ? "center" : "space-between"};margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid ${BORDER};">
-        ${!collapsed ? (() => { const pg = computeProgress(report, S.currentUnitId); return `<div style="flex:1;margin-inline-end:8px"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:${INK};margin-bottom:5px"><span>أقسام التقرير</span><span style="color:${ROSE}">${pg.percent}٪</span></div><div style="height:6px;border-radius:3px;background:${GRAY_BG};overflow:hidden"><div style="height:100%;width:${pg.percent}%;background:${GREEN}"></div></div><div style="font-size:10.5px;color:${SUBTLE};margin-top:4px">${pg.completed} مكتمل · ${pg.drafted} ناقص · ${pg.total - pg.completed - pg.drafted} لم يبدأ</div></div>`; })() : ""}
-        <button class="icon-btn" style="border:1px solid ${BORDER}" data-action="toggle-phase-collapse">${collapsed ? iconChevronRight(13) : iconChevronLeft(13)}</button>
+    <div class="phase-sidebar sb-new ${collapsed ? "collapsed" : ""} ${S.mobilePhaseOpen ? "mobile-open" : ""}">
+      <div style="display:flex;align-items:flex-start;justify-content:${collapsed ? "center" : "space-between"};gap:8px;margin-bottom:12px;">
+        ${head}
+        <button class="icon-btn" style="border:1px solid ${BORDER};flex:none" data-action="toggle-phase-collapse">${collapsed ? iconChevronRight(13) : iconChevronLeft(13)}</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:${collapsed ? 8 : 2}px;">${rows}</div>
+      ${editing ? sbEditListHtml(report) : `<div class="sb-list" style="display:flex;flex-direction:column;gap:${collapsed ? 8 : 3}px;">${rows}</div>`}
     </div>`;
 }
 
@@ -28226,6 +28237,8 @@ function handleReportEditorAction(action, ds) {
     case "pwc-nc-skip": { S.ui.pwcNextCheck = false; S.ui.pwcNextOk = true; const b = document.querySelector('[data-action="section-next"]'); if (b) b.click(); else render(); return true; }
     case "pwc-fg": { const m = (S.ui.pwcFg = S.ui.pwcFg || {}), cur = m[ds.k] == null ? !!PWC_FG_DEF[ds.k] : !!m[ds.k]; m[ds.k] = !cur; render(); return true; }
     case "pwc-all": S.ui.pwcAllView = ds.k; render(); return true;
+    case "sb-sec-edit": S.ui.sbEdit = !S.ui.sbEdit; S.ui.sbPt = null; render(); return true;
+    case "sb-sec-toggle": { if (!sbCanEditSecs() || SECTIONS_ALWAYS.includes(ds.sid)) return true; const uid0 = S.currentUnitId, all = { ...(entityPrefs("unit:" + uid0).sectionsOff || {}) }, cur = (all[ds.pt] || []).slice(), k0 = cur.indexOf(ds.sid); if (k0 >= 0) cur.splice(k0, 1); else cur.push(ds.sid); if (svMergeOn() && ds.sid === "programs") SV_MERGED_IDS.forEach((m) => { const q = cur.indexOf(m); if (k0 >= 0 && q >= 0) cur.splice(q, 1); }); all[ds.pt] = cur; S.ui.usPeriod = ds.pt; saveEntityPrefs("unit:" + uid0, { sectionsOff: all }).then(render); render(); return true; }
     case "sv-tab": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       if (secForwardBlocked(ds.section)) return true;
