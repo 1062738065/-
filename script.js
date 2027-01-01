@@ -934,8 +934,8 @@ const PTX_IC = {
 function ptxIco(k, sz) { const s = sz || 30; return `<span class="ptx-t" style="width:${s}px;height:${s}px"><svg width="${Math.round(s * 0.56)}" height="${Math.round(s * 0.56)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${PTX_IC[k] || (PWC_ICONS[k] || "")}</svg></span>`; }
 /* ---------- النوافذ ---------- */
 /* b660: «كل أدوات القياس» و«كل التحليلات» — عرض فقط مقسوم حسب العمل، والتعديل من زر العمل */
-function pwcAllViewHtml(d) {
-  const kind = S.ui.pwcAllView; if (kind !== "tools" && kind !== "analysis") return "";
+function pwcAllViewHtml(d, kindArg, bodyOnly) {
+  const kind = kindArg || S.ui.pwcAllView; if (kind !== "tools" && kind !== "analysis") return bodyOnly ? { html: "", n: 0 } : "";
   const E = esc, progs = (d.programs || []).filter((p) => p && String(p.name || "").trim());
   const tSch = ((SECTION_FIELD_SCHEMAS.tools && SECTION_FIELD_SCHEMAS.tools.fields) || []).filter((f) => f.id && f.id !== "name" && f.id !== "relatedProgram");
   const val = (v) => { const t = v == null ? "" : Array.isArray(v) ? v.join("، ") : String(v); return t.trim() ? E(t) : '<span class="pwc-avn">—</span>'; };
@@ -962,9 +962,20 @@ function pwcAllViewHtml(d) {
     const keys = new Set(); progs.forEach((p) => { keys.add(p.id); keys.add("n:" + String(p.name).trim()); });
     allAn.filter((a) => a && a.programId && !keys.has(a.programId) && PWC_AN_LABELS.some(([k]) => String(a[k] || "").trim())).forEach((a) => out.push(card("تحليل غير مربوط", "عمله انحذف أو تغيّر اسمه", anFields(a), "", null, "orph")));
   }
+  if (bodyOnly) return { html: out.join(""), n: out.length, withN, total: progs.length };
   const title = kind === "tools" ? "كل أدوات القياس" : "كل التحليلات";
   const sum = `<div class="pwc-allsum"><span class="ptx-st g">${out.length} ${kind === "tools" ? (out.length === 1 ? "أداة" : "أدوات") : (out.length === 1 ? "تحليل" : "تحليلات")} · ${withN} من ${progs.length} أعمال</span><span class="pwc-sm">للقراءة فقط — التعديل من بطاقة العمل</span></div>`;
   return pwcModalHtml(`${pwcIco(kind === "tools" ? "ruler" : "chart", 17)} ${title}`, "", sum + (out.length ? out.join("") : `<div class="pwc-sm" style="padding:20px;text-align:center">ما فيه ${kind === "tools" ? "أدوات قياس" : "تحليلات"} مضافة بعد.</div>`), pillBtn("إغلاق", { action: "pwc-close" }));
+}
+/* b666: «كل أدوات القياس» و«كل التحليلات» أقسام تنطوي تحت البطاقات (مثل لوحة المعلومات) */
+function pwcPanelsHtml(d) {
+  const st = (S.ui.pwcPanel = S.ui.pwcPanel || {});
+  const panel = (k, ic, title, sub, count, bodyFn) => { const open = !!st[k]; return `<section class="pwc-pnl${open ? " open" : ""}"><button type="button" class="pwc-pnh" data-action="pwc-pnl" data-k="${k}" aria-expanded="${open}"><span class="pwc-pnbar"></span><span class="pwc-pnt">${title}</span>${count != null ? `<span class="pwc-pnc">${count}</span>` : ""}<span class="pwc-pns">${sub}</span><span style="flex:1"></span><span class="pwc-pnch">${pwcIco("chev", 16)}</span></button>${open ? `<div class="pwc-pnb">${bodyFn()}</div>` : ""}</section>`; };
+  const t = pwcAllViewHtml(d, "tools", true), a = pwcAllViewHtml(d, "analysis", true);
+  return `<div class="pwc-pnls">
+    ${panel("tools", "ruler", "كل أدوات القياس", "للقراءة — التعديل من بطاقة العمل", t.n, () => t.html || `<div class="pwc-sm" style="padding:10px">ما فيه أدوات قياس مضافة بعد.</div>`)}
+    ${panel("analysis", "chart", "كل التحليلات", "للقراءة — التعديل من بطاقة العمل", a.n, () => a.html || `<div class="pwc-sm" style="padding:10px">ما فيه تحليلات مضافة بعد.</div>`)}
+  </div>`;
 }
 function pwcAddPickHtml() {
   if (!S.ui.pwcAddPick) return "";
@@ -1266,6 +1277,7 @@ function pwSaveTo(secId, key, item) {
 function pwProg(pid) { const list = (S.activeSectionId === "programs" && S.sectionDraft && S.sectionDraft.programs) || []; return list.find((x) => x.id === pid); }
 /* ===== b647: الأعمال والبرامج كبطاقات (التجريبي) — كل بطاقة: المنجز، وأزرار شاهد/تحليل/أداة قياس، والضغط يفتح العمل بحقوله كاملة في نافذة ===== */
 const PWC_ICONS = {
+  chev: '<path d="M6 9l6 6 6-6"/>',
   /* b657: أيقونات المواضيع */
   fgNums: '<path d="M3 20h18" stroke="#c9a45c"/><rect x="4.5" y="11" width="3.5" height="9" rx="1" fill="currentColor" fill-opacity=".12"/><rect x="10.25" y="5" width="3.5" height="15" rx="1" fill="currentColor" fill-opacity=".12"/><rect x="16" y="13.5" width="3.5" height="6.5" rx="1" fill="currentColor" fill-opacity=".12"/><rect x="4.5" y="11" width="3.5" height="9" rx="1"/><rect x="10.25" y="5" width="3.5" height="15" rx="1"/><rect x="16" y="13.5" width="3.5" height="6.5" rx="1"/>',
   fgLevel: '<path d="M3 17l6-6 4 4 8-8V17H3z" fill="currentColor" fill-opacity=".1" stroke="none"/><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6" stroke="#c9a45c"/>',
@@ -1475,7 +1487,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const belowMin = schema.minItems != null && items.length > 0 && items.length < schema.minItems;
   const minWarningHtml = belowMin ? `<div class="hint bad">أضيفي ${schema.minItems - items.length} ${schema.itemLabelPlural || schema.itemLabel} إضافية على الأقل لاستيفاء الحد الأدنى (${schema.minItems}).</div>` : "";
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
-  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
+  if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}${pwcCardsHtml(items, true)}${pwcPanelsHtml(d)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
@@ -19597,7 +19609,7 @@ function sectionEditorHtml(unit, report) {
     <div class="sh-head">
       <div class="sh-ic">${iconLayers(20, "#fff")}</div>
       <div class="sh-tt"><div class="prs-title sh-title">${esc(section.label)}</div>${SECTION_TITLE_NOTES[section.id] ? `<div class="sec-note" style="margin-right:0;min-width:0;">${esc(SECTION_TITLE_NOTES[section.id])}</div>` : ""}${metaLine}</div>
-      <div class="sh-acts">${impBtn}${section.id === "programs" && typeof pwcAllBtnsHtml === "function" ? pwcAllBtnsHtml() : ""}${actionAllowed("toggle-section-completed") && autoSectionComplete(section.id, S.sectionDraft) === null && section.id === "basic" ? `<button data-action="toggle-section-completed" style="display:flex;align-items:center;gap:6px;background:${S.sectionCompleted ? GREEN_BG : "#fff"};border:1px solid ${S.sectionCompleted ? GREEN : BORDER};border-radius:999px;padding:6px 12px;cursor:pointer;font-size:11.5px;font-weight:700;color:${S.sectionCompleted ? GREEN : SUBTLE}">
+      <div class="sh-acts">${impBtn}${actionAllowed("toggle-section-completed") && autoSectionComplete(section.id, S.sectionDraft) === null && section.id === "basic" ? `<button data-action="toggle-section-completed" style="display:flex;align-items:center;gap:6px;background:${S.sectionCompleted ? GREEN_BG : "#fff"};border:1px solid ${S.sectionCompleted ? GREEN : BORDER};border-radius:999px;padding:6px 12px;cursor:pointer;font-size:11.5px;font-weight:700;color:${S.sectionCompleted ? GREEN : SUBTLE}">
         ${S.sectionCompleted ? iconCheckCircle(14, GREEN) : iconCircle(14, SUBTLE)} ${S.sectionCompleted ? "مكتمل" : "تحديد كمكتمل"}
       </button>` : ""}</div>
     </div>
@@ -28228,6 +28240,7 @@ function handleReportEditorAction(action, ds) {
     case "pwc-nc-skip": { S.ui.pwcNextCheck = false; S.ui.pwcNextOk = true; const b = document.querySelector('[data-action="section-next"]'); if (b) b.click(); else render(); return true; }
     case "pwc-fg": { const m = (S.ui.pwcFg = S.ui.pwcFg || {}), cur = m[ds.k] == null ? !!PWC_FG_DEF[ds.k] : !!m[ds.k]; m[ds.k] = !cur; render(); return true; }
     case "pwc-all": S.ui.pwcAllView = ds.k; render(); return true;
+    case "pwc-pnl": { const m = (S.ui.pwcPanel = S.ui.pwcPanel || {}); m[ds.k] = !m[ds.k]; render(); return true; }
     case "sb-sec-edit": S.ui.sbEdit = !S.ui.sbEdit; S.ui.sbPt = null; render(); return true;
     case "sb-sec-toggle": { if (!sbCanEditSecs() || SECTIONS_ALWAYS.includes(ds.sid)) return true; const uid0 = S.currentUnitId, all = { ...(entityPrefs("unit:" + uid0).sectionsOff || {}) }, cur = (all[ds.pt] || []).slice(), k0 = cur.indexOf(ds.sid); if (k0 >= 0) cur.splice(k0, 1); else cur.push(ds.sid); if (svMergeOn() && ds.sid === "programs") SV_MERGED_IDS.forEach((m) => { const q = cur.indexOf(m); if (k0 >= 0 && q >= 0) cur.splice(q, 1); }); all[ds.pt] = cur; S.ui.usPeriod = ds.pt; saveEntityPrefs("unit:" + uid0, { sectionsOff: all }).then(render); render(); return true; }
     case "sv-tab": {
