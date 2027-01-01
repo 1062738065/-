@@ -985,14 +985,16 @@ function pwcReviewModalHtml(d) {
   const tHtml = tools.length ? tools.map((t, i) => `<div class="pwc-sub"><div class="pwc-subh">${E(t.name || t.toolType || "أداة " + (i + 1))}</div>${pwcKV(tSch.filter((f) => f.id && f.id !== "name").map((f) => [f.label || f.id, f.type === "computed" && typeof svResponseRate === "function" ? (() => { try { return svResponseRate(t); } catch (e) { return ""; } })() : t[f.id]]))}</div>`).join("") : "";
   const aHtml = ans.length ? ans.map((a, i) => `<div class="pwc-sub">${ans.length > 1 ? `<div class="pwc-subh">تحليل ${i + 1}</div>` : ""}${pwcKV(PWC_AN_LABELS.map(([k, l]) => [l, a[k]]))}</div>`).join("") : "";
   const eHtml = evs.length ? `<div class="pwc-evs">${evs.map((x) => `<div class="pwc-ev">${pwcIco("clip", 15)}<div><b>${E(x.name || "شاهد")}</b><span>${E(x.type || "")}${x.description ? " · " + E(x.description) : ""}</span></div>${x.url ? `<a href="${E(x.url)}" target="_blank" rel="noopener">فتح</a>` : ""}</div>`).join("")}</div>` : "";
-  const sec = (ic, title, n, body, act, miss) => `<section class="pwc-rsec${miss ? " miss" : ""}"><div class="pwc-rh">${pwcIco(ic, 17)}<b>${title}</b>${n != null ? `<span class="pwc-rn">${n}</span>` : ""}${miss ? `<span class="pwc-rmiss">ناقص</span>` : ""}<span style="flex:1"></span>${act}</div>${body || `<div class="pwc-sm">ما فيه شيء بعد</div>`}</section>`;
+  /* b655: حالتين واضحة — «لم يُضف بعد» (باقي) و«لا ينطبق على هذا العمل» (ما يحتاجه) */
+  const sec = (ic, title, n, body, act, st, k) => { const na = !body && st === "na", miss = !body && st === "miss"; const sw = !body && k ? (na ? pillBtn("تراجع", { variant: "ghost", action: "pwc-unskip", data: { pid: item.id, k } }) : miss ? pillBtn("لا ينطبق على هذا العمل", { variant: "ghost", action: "pwc-skip", data: { pid: item.id, k, r: "1" } }) : "") : ""; return `<section class="pwc-rsec${miss ? " miss" : na ? " na" : ""}"><div class="pwc-rh">${pwcIco(ic, 17)}<b>${title}</b>${n ? `<span class="pwc-rn">${n}</span>` : ""}${miss ? `<span class="pwc-rmiss">لم يُضف بعد</span>` : na ? `<span class="pwc-rna">لا ينطبق</span>` : ""}<span style="flex:1"></span>${na ? "" : act}</div>${body || (na ? `<div class="pwc-nat">لا ينطبق على هذا العمل</div>` : miss ? "" : `<div class="pwc-sm">لم يُضف بعد</div>`)}${sw ? `<div class="pwc-sw">${sw}</div>` : ""}</section>`; };
   const ed = (k) => pillBtn(k ? "إضافة / تعديل" : "تعديل", { variant: "ghost", action: k ? "pwc-go" : "pwc-edit", data: k ? { k, pid: item.id } : { pid: item.id } });
   const sk = item.pwSkip || {};
-  const body = sec("table", "بيانات العمل", null, pwcKV(pRows), ed(""), false)
-    + sec("table", "ماذا نعدّ؟", cs.length, cTbl, ed(""), !pwcHasCount(item) && !sk.count)
-    + sec("ruler", "أدوات القياس", tools.length, tHtml, ed("ma"), false)
-    + sec("chart", "تحليل النتائج", ans.length, aHtml, ed("ma"), !ans.length && !sk.an)
-    + sec("clip", "الشواهد", evs.length, eHtml, ed("ev"), !evs.length && !sk.ev);
+  const stOf = (has, k) => (has ? "" : sk[k] ? "na" : "miss");
+  const body = sec("table", "بيانات العمل", null, pwcKV(pRows), ed(""), "")
+    + sec("table", "ماذا نعدّ؟", cs.length, pwcHasCount(item) ? cTbl : "", ed(""), stOf(pwcHasCount(item), "count"), "count")
+    + sec("ruler", "أدوات القياس", tools.length, tHtml, ed("ma"), "")
+    + sec("chart", "تحليل النتائج", ans.length, aHtml, ed("ma"), stOf(ans.length, "an"), "an")
+    + sec("clip", "الشواهد", evs.length, eHtml, ed("ev"), stOf(evs.length, "ev"), "ev");
   return pwcModalHtml("مراجعة العمل كامل", nm, body, pillBtn("إغلاق", { action: "pwc-close" }));
 }
 function pwcCardsHtml(items, live) {
@@ -1017,8 +1019,8 @@ function pwcMissModalHtml(d) {
   const id = S.ui.pwMiss; if (!id) return "";
   const item = (d.programs || []).find((x) => x.id === id); if (!item) return "";
   const ks = pwcMissKeys(item); if (!ks.length) return "";
-  const rows = ks.map((k) => `<div class="pwc-mrow"><span class="pwc-mic">${pwcIco(PWC_MISS[k][2], 17)}</span><b>${PWC_MISS[k][0]}</b><span class="pwc-sm">— ${PWC_MISS[k][1]}</span><span style="flex:1"></span>${pillBtn("ما يحتاج", { variant: "ghost", action: "pwc-skip", data: { pid: id, k } })}</div>`).join("");
-  return pwcModalHtml(`<span style="color:#c9a45c;display:inline-flex">${pwcIco("alert", 17)}</span> باقي في «${esc(String(item.name || "").trim() || "العمل")}»`, "", `<div class="pwc-sm" style="margin:2px 0 6px">علّمي «ما يحتاج» على اللي ما يخص هذا العمل</div>${rows}`,
+  const rows = ks.map((k) => `<div class="pwc-mrow"><span class="pwc-mic">${pwcIco(PWC_MISS[k][2], 17)}</span><b>${PWC_MISS[k][0]}</b><span class="pwc-sm">— ${PWC_MISS[k][1]}</span><span style="flex:1"></span>${pillBtn("لا ينطبق", { variant: "ghost", action: "pwc-skip", data: { pid: id, k } })}</div>`).join("");
+  return pwcModalHtml(`<span style="color:#c9a45c;display:inline-flex">${pwcIco("alert", 17)}</span> باقي في «${esc(String(item.name || "").trim() || "العمل")}»`, "", `<div class="pwc-sm" style="margin:2px 0 6px">اضغطي «لا ينطبق» على اللي ما يخص هذا العمل</div>${rows}`,
     `${pillBtn("كمّلي العمل", { action: "pwc-edit", data: { pid: id } })}${pillBtn("انتقلي للتالي", { variant: "ghost", action: "pwc-go-next", data: { pid: id } })}`);
 }
 function pwcSubModalWrap(section, fieldsHtml) {
@@ -14132,7 +14134,7 @@ function pcDashCardHtmlOld570(units, kind) {
 }
 /* ===== b570: «إحصائية الإنجاز» — ماذا نعدّ بجدول واحد، وجدول المستفيدات وجدول النتائج لكل عمل (مو تبع ماذا نعدّ) ===== */
 function pcDetBaseCols() { const all = pcColsAll(); const l = Array.isArray(all.__det) ? all.__det : (Array.isArray(all["مركز"]) ? all["مركز"] : PC_COLS_SEED["مركز"]); return (l || []).filter((c) => c && !c.hidden && String(c.name || "").trim()).map((c) => ({ ...c, kind: c.kind || "عدد", def: true })); }
-function pcDetTeacherCol(cols) { return (cols || []).find((c) => /معلم/.test(String(c.name || "")) && (c.kind || "عدد") === "عدد"); }
+function pcDetTeacherCol(cols) { return (cols || []).find((c) => !c.sum && /معلم/.test(String(c.orig || c.name || "")) && (c.kind || "عدد") === "عدد"); }
 /* البيانات القديمة (أسماء تحت وحدة عدّ) تُقرأ كأنها جدول المستفيدات — بدون ما تنمسح */
 function progDetOf(p) {
   if (p && p.det && Array.isArray(p.det.rows)) return p.det;
@@ -14142,7 +14144,10 @@ function progDetOf(p) {
   return { rows: c.names.filter(Boolean).map((n) => { const v = {}; Object.keys(n.v || {}).forEach((k) => { if (k.indexOf("c:") === 0) v[k.slice(2)] = n.v[k]; }); return { id: n.id || ("pdr-" + Math.random().toString(36).slice(2, 8)), name: n.name || "", v, r: { ...(n.r || {}) } }; }), cols: (c.cols || []).slice(), resCols: (c.resCols || []).slice(), rowLabel: String(c.unit || "").trim() };
 }
 function pcDetEnsure(p) { if (!p.det || !Array.isArray(p.det.rows)) { const d = progDetOf(p); p.det = JSON.parse(JSON.stringify({ rows: d.rows, cols: d.cols, resCols: d.resCols, rowLabel: d.rowLabel || "" })); } return p.det; }
-function pcDetCols(p) { const d = progDetOf(p); return [...pcDetBaseCols(), ...((d.cols || []).filter(Boolean).map((c) => ({ ...c, kind: c.kind || "عدد" })))]; }
+/* b654: أعمدة لكل عمل — إظهار/إخفاء، تغيير الاسم، عمود مجموع */
+function pcDetColsAll(p) { const d = progDetOf(p), hide = d.hide || {}, ren = d.ren || {}; return [...pcDetBaseCols(), ...((d.cols || []).filter(Boolean).map((c) => ({ ...c, kind: c.kind || "عدد" })))].map((c) => ({ ...c, orig: c.name, name: String(ren[c.id] || "").trim() || c.name, hidden: !!hide[c.id] })); }
+function pcDetCols(p) { return pcDetColsAll(p).filter((c) => !c.hidden); }
+function pcDV(r, c) { if (c && Array.isArray(c.sum)) { const ns = c.sum.map((id) => pcN((r.v || {})[id])).filter((v) => v != null); return ns.length ? ns.reduce((a, v) => a + v, 0) : null; } return (r.v || {})[c.id]; }
 function pcDetResCols(p) { const d = progDetOf(p); return [...pcResAll().filter((x) => x && !x.hidden && String(x.name || "").trim()).map((x) => ({ ...x, def: true })), ...((d.resCols || []).filter(Boolean))]; }
 function pcDetRowLabel(p) { const d = progDetOf(p); return String(d.rowLabel || "").trim() || "المقر"; }
 function pcDetHasRes(p) { const d = progDetOf(p), rc = pcDetResCols(p); return d.rows.some((r) => rc.some((c) => pcN((r.r || {})[c.id]) != null)); }
@@ -14158,19 +14163,28 @@ function pcDetEditorHtml(item) {
     const ds = `data-id="${esc(item.id)}"`;
     const tpl = "1.4fr " + cols.map((c) => (tc && c.id === tc.id ? "0.8fr 1.5fr " : "1fr ")).join("") + "28px";
     const minw = 150 + cols.length * 96 + (tc ? 150 : 0);
-    const cell = (r, c) => { const v = (r.v || {})[c.id], vv = v == null ? "" : String(v), at = `${ds} data-rid="${esc(r.id)}" data-f="v:${esc(c.id)}" onchange="pcDetSet(this)"`; return c.kind === "نص" ? `<input class="input" type="text" value="${esc(vv)}" ${at}>` : c.kind === "نعم/لا" ? `<select class="input" ${at}><option value=""></option><option value="نعم"${vv === "نعم" ? " selected" : ""}>نعم</option><option value="لا"${vv === "لا" ? " selected" : ""}>لا</option></select>` : `<input class="input" type="number" inputmode="decimal" value="${esc(vv)}" ${at}>`; };
+    const cell = (r, c) => { if (c.sum) { const sv = pcDV(r, c); return `<div class="pc-nn pc-sumc">${sv == null ? "—" : pcF(sv)}</div>`; } const v = (r.v || {})[c.id], vv = v == null ? "" : String(v), at = `${ds} data-rid="${esc(r.id)}" data-f="v:${esc(c.id)}" onchange="pcDetSet(this)"`; return c.kind === "نص" ? `<input class="input" type="text" value="${esc(vv)}" ${at}>` : c.kind === "نعم/لا" ? `<select class="input" ${at}><option value=""></option><option value="نعم"${vv === "نعم" ? " selected" : ""}>نعم</option><option value="لا"${vv === "لا" ? " selected" : ""}>لا</option></select>` : `<input class="input" type="number" inputmode="decimal" value="${esc(vv)}" ${at}>`; };
     const tnCell = (r) => { const n = Math.max(1, Math.min(8, Math.round(pcN((r.v || {})[tc.id]) || 1))), tn = Array.isArray(r.tn) ? r.tn : []; let o = ""; for (let i = 0; i < n; i++) o += `<input class="input" type="text" placeholder="اسم المعلمة${n > 1 ? " " + (i + 1) : ""}" value="${esc(tn[i] || "")}" ${ds} data-rid="${esc(r.id)}" data-f="tn:${i}" onchange="pcDetSet(this)">`; return `<div class="pc-tn">${o}</div>`; };
     const head = `<div class="pc-nrh" style="grid-template-columns:${tpl}"><div>اسم ${esc(lab)}</div>${cols.map((c) => `<div>${esc(c.name)}${c.def ? "" : ` <button type="button" class="pc-cx" data-action="pc-det-coldel" ${ds} data-colid="${esc(c.id)}" title="حذف العمود">✕</button>`}</div>${tc && c.id === tc.id ? "<div>اسم المعلمة (اختياري)</div>" : ""}`).join("")}<div></div></div>`;
     const rows = d.rows.map((r) => `<div class="pc-nr" style="grid-template-columns:${tpl}"><input class="input pc-dnm" type="text" value="${esc(r.name || "")}" placeholder="اسم ${esc(lab)}" ${ds} data-rid="${esc(r.id)}" data-f="name" onchange="pcDetSet(this)">${cols.map((c) => cell(r, c) + (tc && c.id === tc.id ? tnCell(r) : "")).join("")}<button type="button" class="pc-x" data-action="pc-det-rowdel" ${ds} data-rid="${esc(r.id)}" title="حذف">×</button></div>`).join("");
-    const tot = d.rows.length ? `<div class="pc-nr pc-tot" style="grid-template-columns:${tpl}"><div class="pc-nn">المجموع</div>${cols.map((c) => { const ns = d.rows.map((r) => pcN((r.v || {})[c.id])).filter((v) => v != null); const t = c.kind === "عدد" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0)) : c.kind === "نسبة" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0) / ns.length) + "٪" : ""; return `<div class="pc-nn" style="text-align:center">${t}</div>${tc && c.id === tc.id ? "<div></div>" : ""}`; }).join("")}<div></div></div>` : "";
+    const tot = d.rows.length ? `<div class="pc-nr pc-tot" style="grid-template-columns:${tpl}"><div class="pc-nn">المجموع</div>${cols.map((c) => { const ns = d.rows.map((r) => pcN(pcDV(r, c))).filter((v) => v != null); const t = c.kind === "عدد" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0)) : c.kind === "نسبة" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0) / ns.length) + "٪" : ""; return `<div class="pc-nn" style="text-align:center">${t}</div>${tc && c.id === tc.id ? "<div></div>" : ""}`; }).join("")}<div></div></div>` : "";
     const colOpen = S.ui.pcDetColOpen === item.id + "|det";
+    const cfgOpen = S.ui.pcDetColOpen === item.id + "|cfg";
+    const cfg = cfgOpen ? pcDetCfgHtml(item, ds) : "";
     const colForm = colOpen ? `<div class="pc-add"><input class="input" id="pc-dcn-${esc(item.id)}" placeholder="اسم العمود، مثال: عدد الحافظات" /><select class="input" id="pc-dck-${esc(item.id)}" style="flex:0 0 auto;width:auto"><option>عدد</option><option>نص</option><option>نسبة</option><option>نعم/لا</option></select><button type="button" class="pill-btn" data-action="pc-det-coladd" ${ds}>إضافة</button></div>` : "";
-    h += `<div class="pc-dbody"><div class="pc-dbtn"><button type="button" class="pill-btn pill-ghost" data-action="pc-det-rowadd" ${ds}>＋ إضافة ${esc(lab)}</button><button type="button" class="pill-btn pill-ghost" data-action="pc-det-colopen" ${ds} data-k="det">＋ إضافة عمود (نص أو رقم)</button>${d.rows.length ? "" : `<input class="input" style="max-width:150px" placeholder="اسم الصف: المقر" value="${esc(progDetOf(item).rowLabel || "")}" ${ds} data-f="rowLabel" onchange="pcDetSet(this)" title="وش يمثل كل صف؟ مثال: مقر، مسجد، مدرسة">`}</div>${colForm}
+    h += `<div class="pc-dbody"><div class="pc-dbtn"><button type="button" class="pill-btn pill-ghost" data-action="pc-det-rowadd" ${ds}>＋ إضافة ${esc(lab)}</button><button type="button" class="pill-btn pill-ghost" data-action="pc-det-colopen" ${ds} data-k="det">＋ إضافة عمود (نص أو رقم)</button><button type="button" class="pill-btn pill-ghost${cfgOpen ? " on" : ""}" data-action="pc-det-colopen" ${ds} data-k="cfg">⚙ الأعمدة${pcDetColsAll(item).some((c) => c.hidden) ? ` <em class="pc-cfgn">${pcDetColsAll(item).filter((c) => !c.hidden).length}/${pcDetColsAll(item).length}</em>` : ""}</button>${d.rows.length ? "" : `<input class="input" style="max-width:150px" placeholder="اسم الصف: المقر" value="${esc(progDetOf(item).rowLabel || "")}" ${ds} data-f="rowLabel" onchange="pcDetSet(this)" title="وش يمثل كل صف؟ مثال: مقر، مسجد، مدرسة">`}</div>${colForm}${cfg}
       <div class="pc-nsc"><div style="min-width:${minw}px">${head}${rows || `<div class="hint" style="padding:8px">ما فيه صفوف بعد. اضغطي «＋ إضافة ${esc(lab)}».</div>`}${tot}</div></div>
       <div class="hint">جدول لكل عمل، مستقل عن «ماذا نعدّ». الأعمدة الأساسية تتعدّل من «إدارة حقول الأقسام ← الأعمال والبرامج»، وتقدرين تضيفين أعمدة لهذا العمل بس.${tc ? " لما يكون عدد المعلمات أكثر من وحدة تنفتح خانات أسماء بعددهن." : ""}</div></div>`;
   }
   return h + `</div>`;
 }
+function pcDetCfgHtml(item, ds) {
+  const all = pcDetColsAll(item), nums = all.filter((c) => c.kind === "عدد" && !c.sum);
+  const rows = all.map((c) => `<div class="pc-cfg-r${c.hidden ? " off" : ""}"><button type="button" class="pc-cfg-ck${c.hidden ? "" : " on"}" data-action="pc-det-colhide" ${ds} data-colid="${esc(c.id)}" aria-pressed="${!c.hidden}"><i></i>${c.hidden ? "مخفي" : "ظاهر"}</button><input class="input" type="text" value="${esc(c.name)}" placeholder="${esc(c.orig)}" ${ds} data-colid="${esc(c.id)}" onchange="pcDetColRen(this)" title="اسم العمود لهذا العمل"><span class="pc-cfg-k">${c.sum ? "مجموع: " + esc(c.sum.map((id) => (all.find((x) => x.id === id) || {}).name || "").filter(Boolean).join(" + ")) : esc(c.kind)}${c.def ? "" : " · خاص بالعمل"}</span>${c.def ? "" : `<button type="button" class="pc-cx" data-action="pc-det-coldel" ${ds} data-colid="${esc(c.id)}" title="حذف العمود">✕</button>`}</div>`).join("");
+  const sum = nums.length >= 2 ? `<div class="pc-cfg-sum"><b>＋ عمود مجموع</b><span class="hint" style="margin:0">اختاري الأعمدة اللي تنجمع (مثل: صباحي + مسائي)</span><div class="pc-cfg-sl">${nums.map((c) => `<label><input type="checkbox" class="pc-sumck-${esc(item.id)}" value="${esc(c.id)}"> ${esc(c.name)}</label>`).join("")}</div><div class="pc-add" style="margin:0"><input class="input" id="pc-dsn-${esc(item.id)}" placeholder="اسم العمود، مثال: إجمالي الدارسات"><button type="button" class="pill-btn" data-action="pc-det-sumadd" ${ds}>إضافة</button></div></div>` : "";
+  return `<div class="pc-cfg"><div class="pc-cfg-h"><b>أعمدة هذا العمل</b><span class="hint" style="margin:0">اللي تخفينه ما يطلع هنا ولا في التقرير، وبياناته تبقى محفوظة. والعمود الفاضي ما يطلع في التقرير.</span></div>${rows}${sum}<div style="text-align:left"><button type="button" class="pill-btn" data-action="pc-det-colopen" ${ds} data-k="cfg">تم</button></div></div>`;
+}
+function pcDetColRen(el) { const it = findById(getItemList("programs"), el.dataset.id); if (!it) return; const d = pcDetEnsure(it); d.ren = d.ren || {}; const v = String(el.value || "").trim(), b = [...pcDetBaseCols(), ...(d.cols || [])].find((c) => c && c.id === el.dataset.colid); if (!v || (b && v === b.name)) delete d.ren[el.dataset.colid]; else d.ren[el.dataset.colid] = v; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); }
 function pcDetResEditorHtml(item) {
   const d = progDetOf(item), cols = pcDetResCols(item), lab = pcDetRowLabel(item), has = pcDetHasRes(item);
   const open = pcDetIsOpen(item, "res", has);
@@ -14208,7 +14222,9 @@ function pcDetAction(action, ds) {
   else if (action === "pc-det-rowdel") d.rows = d.rows.filter((r) => r.id !== ds.rid);
   else if (action === "pc-det-colopen") { const k = ds.id + "|" + ds.k; S.ui.pcDetColOpen = S.ui.pcDetColOpen === k ? null : k; render(); return true; }
   else if (action === "pc-det-coladd") { const e = document.getElementById("pc-dcn-" + it.id), k = document.getElementById("pc-dck-" + it.id), nm = e ? String(e.value || "").trim() : ""; if (!nm) return true; d.cols = Array.isArray(d.cols) ? d.cols : []; if (d.cols.length < 10) d.cols.push({ id: uid("pdc"), name: nm, kind: (k && k.value) || "عدد" }); S.ui.pcDetColOpen = null; }
-  else if (action === "pc-det-coldel") { d.cols = (d.cols || []).filter((c) => c.id !== ds.colid); d.rows.forEach((r) => { if (r.v) delete r.v[ds.colid]; }); }
+  else if (action === "pc-det-coldel") { d.cols = (d.cols || []).filter((c) => c.id !== ds.colid); d.cols.forEach((c) => { if (Array.isArray(c.sum)) c.sum = c.sum.filter((x) => x !== ds.colid); }); d.rows.forEach((r) => { if (r.v) delete r.v[ds.colid]; }); }
+  else if (action === "pc-det-colhide") { d.hide = d.hide || {}; if (d.hide[ds.colid]) delete d.hide[ds.colid]; else d.hide[ds.colid] = true; }
+  else if (action === "pc-det-sumadd") { const e = document.getElementById("pc-dsn-" + it.id), nm = e ? String(e.value || "").trim() : "", ids = [...document.querySelectorAll(".pc-sumck-" + it.id + ":checked")].map((x) => x.value); if (!nm || ids.length < 2) { if (typeof toast === "function") toast("اكتبي اسم العمود واختاري عمودين أو أكثر"); else alert("اكتبي اسم العمود واختاري عمودين أو أكثر"); return true; } d.cols = Array.isArray(d.cols) ? d.cols : []; d.cols.push({ id: uid("pds"), name: nm, kind: "عدد", sum: ids }); }
   else if (action === "pc-det-rescoladd") { const e = document.getElementById("pc-drn-" + it.id), nm = e ? String(e.value || "").trim() : ""; if (!nm) return true; d.resCols = Array.isArray(d.resCols) ? d.resCols : []; if (d.resCols.length < 8) d.resCols.push({ id: uid("pdrc"), name: nm }); S.ui.pcDetColOpen = null; }
   else if (action === "pc-det-rescoldel") { d.resCols = (d.resCols || []).filter((c) => c.id !== ds.colid); d.rows.forEach((r) => { if (r.r) delete r.r[ds.colid]; }); }
   if (typeof autoSaveSchedule === "function") autoSaveSchedule();
@@ -14217,16 +14233,16 @@ function pcDetAction(action, ds) {
 /* للتقرير واللوحة: جدول المستفيدات وجدول النتائج لعمل واحد */
 function pcDetTable(p) {
   const d = progDetOf(p), rows0 = (d.rows || []).filter((r) => String(r.name || "").trim() || Object.keys(r.v || {}).length); if (!rows0.length) return null;
-  const cols = pcDetCols(p).filter((c) => rows0.some((r) => { const v = (r.v || {})[c.id]; return v != null && v !== ""; })), tc = pcDetTeacherCol(cols), lab = pcDetRowLabel(p);
+  const cols = pcDetCols(p).filter((c) => rows0.some((r) => { const v = pcDV(r, c); return v != null && v !== ""; })), tc = pcDetTeacherCol(cols), lab = pcDetRowLabel(p);
   const hasTn = !!tc && rows0.some((r) => (r.tn || []).some((x) => String(x || "").trim()));
   if (!cols.length && !hasTn) return null;
   const fmt = (v, c) => (v == null || v === "" ? "—" : c.kind === "نص" ? esc(String(v)) : c.kind === "نعم/لا" ? (v === "نعم" ? "✓" : "✕") : c.kind === "نسبة" ? pcF(pcN(v)) + "٪" : pcF(pcN(v)));
   const S2 = "background:#efe3e7;color:#6b2337;font-weight:800";
   const hd = `<tr><th style="text-align:right">${esc(lab)}</th>${cols.map((c) => `<th>${esc(c.name)}</th>${hasTn && c.id === tc.id ? "<th>المعلمات</th>" : ""}`).join("")}</tr>`;
-  const body = rows0.map((r) => `<tr><td style="font-weight:700;text-align:right;background:#fdf8f5">${esc(r.name || "—")}</td>${cols.map((c) => `<td>${fmt((r.v || {})[c.id], c)}</td>${hasTn && c.id === tc.id ? `<td style="font-size:11px">${esc((r.tn || []).filter((x) => String(x || "").trim()).join("، ") || "—")}</td>` : ""}`).join("")}</tr>`).join("");
-  const tot = `<tr><td style="${S2};text-align:right">المجموع</td>${cols.map((c) => { const ns = rows0.map((r) => pcN((r.v || {})[c.id])).filter((v) => v != null); const t = c.kind === "عدد" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0)) : c.kind === "نسبة" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0) / ns.length) + "٪" : ""; return `<td style="${S2}">${t}</td>${hasTn && c.id === tc.id ? `<td style="${S2}"></td>` : ""}`; }).join("")}</tr>`;
+  const body = rows0.map((r) => `<tr><td style="font-weight:700;text-align:right;background:#fdf8f5">${esc(r.name || "—")}</td>${cols.map((c) => `<td>${fmt(pcDV(r, c), c)}</td>${hasTn && c.id === tc.id ? `<td style="font-size:11px">${esc((r.tn || []).filter((x) => String(x || "").trim()).join("، ") || "—")}</td>` : ""}`).join("")}</tr>`).join("");
+  const tot = `<tr><td style="${S2};text-align:right">المجموع</td>${cols.map((c) => { const ns = rows0.map((r) => pcN(pcDV(r, c))).filter((v) => v != null); const t = c.kind === "عدد" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0)) : c.kind === "نسبة" && ns.length ? pcF(ns.reduce((a, v) => a + v, 0) / ns.length) + "٪" : ""; return `<td style="${S2}">${t}</td>${hasTn && c.id === tc.id ? `<td style="${S2}"></td>` : ""}`; }).join("")}</tr>`;
   const num = cols.filter((c) => c.kind === "عدد");
-  const statRows = rows0.map((r) => { const v = {}; num.forEach((c) => { const x = pcN((r.v || {})[c.id]); if (x != null) v[c.name] = x; }); return { name: String(r.name || "—"), vals: v }; });
+  const statRows = rows0.map((r) => { const v = {}; num.filter((c) => !c.sum).forEach((c) => { const x = pcN(pcDV(r, c)); if (x != null) v[c.name] = x; }); return { name: String(r.name || "—"), vals: v }; });
   /* للرسم: فئات الدارسات بس (اللي بعد «الكلي») — وإن ما فيه فالأعمدة العددية كلها */
   const ti = num.findIndex((c) => /الكلي|إجمالي/.test(c.name)), catCols = (ti >= 0 && ti < num.length - 1 ? num.slice(ti + 1) : num).map((c) => c.name);
   return { html: `<div class="rg-scope pc-tblw"><table class="pc-rt pc-dtbl">${hd}${body}${tot}</table></div>`, rows: statRows, cols: catCols, allCols: num.map((c) => c.name), lab };
@@ -14286,7 +14302,7 @@ function pcDashCollect(units) {
           t2.rows.forEach((x) => Object.keys(x.vals).forEach((c) => { st.rows[u.name][c] = (st.rows[u.name][c] || 0) + x.vals[c]; }));
           t2.cols.forEach((c) => { if (cat[c] == null) { cat[c] = 0; catO.push(c); } t2.rows.forEach((x) => { cat[c] += x.vals[c] || 0; }); });
           const d = progDetOf(p), cols = pcDetCols(p), tc = pcDetTeacherCol(cols);
-          d.rows.filter((r) => String(r.name || "").trim()).forEach((r) => det.push({ unit: u.name, work: String(p.name).trim(), name: String(r.name).trim(), lab: t2.lab, v: cols.map((c) => ({ n: c.name, k: c.kind, v: (r.v || {})[c.id] })), tn: tc ? (r.tn || []).filter((x) => String(x || "").trim()) : [] }));
+          d.rows.filter((r) => String(r.name || "").trim()).forEach((r) => det.push({ unit: u.name, work: String(p.name).trim(), name: String(r.name).trim(), lab: t2.lab, units: (p.counts || []).map((c) => String((c && c.unit) || "").trim()).filter(Boolean), v: cols.map((c) => ({ n: c.name, k: c.kind, v: pcDV(r, c) })), tn: tc ? (r.tn || []).filter((x) => String(x || "").trim()) : [] }));
         }
         const t3 = pcDetResTable(p);
         if (t3) { if (!rs.rows[u.name]) { rs.rows[u.name] = {}; rs.ro.push(u.name); } t3.cols.forEach((c) => { if (!rs.cols.includes(c)) rs.cols.push(c); }); t3.rows.forEach((x) => Object.keys(x.vals).forEach((c) => { rs.rows[u.name][c] = (rs.rows[u.name][c] || 0) + x.vals[c]; })); }
@@ -14307,7 +14323,7 @@ function pcCuIcon(name) {
 function pcCuCardsHtml(D) {
   const op = String(S.ui.cuOpen || ""), pal = ["#6b2337", "#2f7a52", "#c9831a", "#7a4a9a", "#1f6f8b", "#a3405e"];
   const isPeople = (k) => /طالب|دارس|مستفيد|متدرب/.test(k);
-  const cards = D.tgO.map((k, i) => { const x = D.tg[k], p = progPct(x.d, x.t), c = pal[i % pal.length], on = op === k; return `<button type="button" class="cu-card${on ? " on" : ""}" data-action="cu-open" data-k="${esc(k)}" style="--c:${c}" aria-expanded="${on}"><span class="cu-ic">${pcCuIcon(k)}</span><span class="cu-tx"><small>إجمالي ${esc(k)}</small><b>${pcF(x.d)}</b><em>المستهدف: ${pcF(x.t)} · نسبة الإنجاز: <i style="color:${p == null ? "#8a7279" : p >= 100 ? "#1f8a5b" : p >= 75 ? "#c9831a" : "#c0392b"}">${p == null ? "—" : indFmtV(p) + "٪"}</i></em></span>${(isPeople(k) && D.catO.length) || D.det.length ? `<span class="cu-hint">اضغطي للتفاصيل</span>` : ""}</button>`; }).join("");
+  const cards = D.tgO.map((k, i) => { const x = D.tg[k], p = progPct(x.d, x.t), c = pal[i % pal.length], on = op === k; return `<button type="button" class="cu-card${on ? " on" : ""}" data-action="cu-open" data-k="${esc(k)}" style="--c:${c}" aria-expanded="${on}"><span class="cu-ic">${pcCuIcon(k)}</span><span class="cu-tx"><small>إجمالي ${esc(k)}</small><b>${pcF(x.d)}</b><em>المستهدف: ${pcF(x.t)} · نسبة الإنجاز: <i style="color:${p == null ? "#8a7279" : p >= 100 ? "#1f8a5b" : p >= 75 ? "#c9831a" : "#c0392b"}">${p == null ? "—" : indFmtV(p) + "٪"}</i></em></span>${(isPeople(k) && D.catO.length) || D.det.some((r) => (r.units || []).includes(k)) ? `<span class="cu-hint">اضغطي للتفاصيل</span>` : ""}</button>`; }).join("");
   let pop = "";
   if (op && D.tg[op]) {
     const close = `<button type="button" class="cu-x" data-action="cu-open" data-k="${esc(op)}" aria-label="إغلاق">✕ إغلاق</button>`;
@@ -14315,14 +14331,23 @@ function pcCuCardsHtml(D) {
       const tot = D.catO.reduce((a, c) => a + (D.cat[c] || 0), 0) || 1; let off = 0;
       const seg = D.catO.map((c, j) => { const p = (D.cat[c] / tot) * 100, s = `<circle cx="18" cy="18" r="14" fill="none" stroke="${PC_PAL8[j % 8]}" stroke-width="6" stroke-dasharray="${(p * 0.8796).toFixed(2)} 87.96" stroke-dashoffset="${(-off * 0.8796).toFixed(2)}" transform="rotate(-90 18 18)"/>`; off += p; return s; }).join("");
       pop = `<div class="cu-pop"><div class="cu-ph"><b>توزيع فئات ${esc(op)} (إجمالي ${pcF(tot)})</b>${close}</div><div style="display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 0"><svg width="150" height="150" viewBox="0 0 36 36">${seg}<text x="18" y="19.5" text-anchor="middle" font-size="5.5" font-weight="800" fill="#4a1626">${pcF(tot)}</text></svg><div style="display:grid;gap:6px">${D.catO.map((c, j) => `<div class="cu-lg"><i style="background:${PC_PAL8[j % 8]}"></i><b>${esc(c)}: ${Math.round((D.cat[c] / tot) * 100)}٪</b><small>${pcF(D.cat[c])}</small></div>`).join("")}</div></div></div>`;
-    } else if (D.det.length) {
-      const cn = []; D.det.forEach((r) => r.v.forEach((x) => { if (!cn.includes(x.n) && D.det.some((q) => q.v.some((y) => y.n === x.n && y.v != null && y.v !== ""))) cn.push(x.n); }));
-      const hasTn = D.det.some((r) => r.tn.length), multiU = new Set(D.det.map((r) => r.unit)).size > 1, lab = D.det[0].lab || "المقر";
-      const val = (r, n) => { const x = r.v.find((y) => y.n === n); return x && x.v != null && x.v !== "" ? (x.k === "نسبة" ? pcF(pcN(x.v)) + "٪" : x.k === "نص" ? x.v : pcF(pcN(x.v))) : "—"; };
-      const hd = [lab, ...(multiU ? ["الوحدة"] : []), "العمل", ...cn, ...(hasTn ? ["المعلمات"] : [])];
-      const csv = [hd, ...D.det.map((r) => [r.name, ...(multiU ? [r.unit] : []), r.work, ...cn.map((n) => val(r, n)), ...(hasTn ? [r.tn.join("، ")] : [])])].map((a) => a.map((x) => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n");
+    } else if (D.det.some((r) => (r.units || []).includes(op))) {
+      /* b654: جدول لكل عمل يشترك في البند، وبأعمدته المعبّأة بس */
+      const mine = D.det.filter((r) => (r.units || []).includes(op)), multiU = new Set(mine.map((r) => r.unit)).size > 1;
+      const groups = []; mine.forEach((r) => { const k = r.work + "|" + (multiU ? r.unit : ""); let g = groups.find((x) => x.k === k); if (!g) { g = { k, work: r.work, unit: r.unit, rows: [] }; groups.push(g); } g.rows.push(r); });
+      const val = (r, n) => { const x = r.v.find((y) => y.n === n); return x && x.v != null && x.v !== "" ? (x.k === "نسبة" ? pcF(pcN(x.v)) + "٪" : x.k === "نص" ? x.v : x.k === "نعم/لا" ? x.v : pcF(pcN(x.v))) : "—"; };
+      const csvAll = [];
+      const tbls = groups.map((g) => {
+        const cn = []; g.rows.forEach((r) => r.v.forEach((x) => { if (!cn.includes(x.n) && g.rows.some((q) => q.v.some((y) => y.n === x.n && y.v != null && y.v !== "" && (y.k === "نص" || y.k === "نعم/لا" || pcN(y.v) != null)))) cn.push(x.n); }));
+        const hasTn = g.rows.some((r) => r.tn.length), lab = g.rows[0].lab || "المقر";
+        const hd = [lab, ...cn, ...(hasTn ? ["المعلمات"] : [])];
+        csvAll.push([g.work + (multiU ? " — " + g.unit : "")], hd, ...g.rows.map((r) => [r.name, ...cn.map((n) => val(r, n)), ...(hasTn ? [r.tn.join("، ")] : [])]), []);
+        const tot = cn.map((n) => { const xs = g.rows.map((r) => r.v.find((y) => y.n === n)).filter(Boolean); if (!xs.length || xs[0].k !== "عدد") return ""; const ns = xs.map((x) => pcN(x.v)).filter((v) => v != null); return ns.length ? pcF(ns.reduce((a, v) => a + v, 0)) : ""; });
+        return `<div class="cu-wt"><div class="cu-wn">${esc(g.work)}${multiU ? ` <small>— ${esc(g.unit)}</small>` : ""} <small>(${g.rows.length} ${esc(lab)})</small></div><div class="rg-scope" style="overflow-x:auto"><table class="pc-rt pc-dtbl"><tr>${hd.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${g.rows.map((r) => `<tr><td style="font-weight:700;text-align:right">${esc(r.name)}</td>${cn.map((n) => `<td>${esc(val(r, n))}</td>`).join("")}${hasTn ? `<td style="font-size:11px">${esc(r.tn.join("، ") || "—")}</td>` : ""}</tr>`).join("")}${g.rows.length > 1 && tot.some(Boolean) ? `<tr class="cu-tot"><td style="text-align:right">المجموع</td>${tot.map((t) => `<td>${t}</td>`).join("")}${hasTn ? "<td></td>" : ""}</tr>` : ""}</table></div></div>`;
+      }).join("");
+      const csv = csvAll.map((a) => a.map((x) => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n");
       const href = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + csv);
-      pop = `<div class="cu-pop"><div class="cu-ph"><b>الجدول التفصيلي — ${esc(lab)} (${D.det.length})</b><span style="display:flex;gap:6px"><a class="cu-x" href="${href}" download="إحصائية-${esc(lab)}.csv">⬇ تصدير Excel</a>${close}</span></div><div class="rg-scope" style="overflow-x:auto;max-height:340px;overflow-y:auto"><table class="pc-rt pc-dtbl"><tr>${hd.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${D.det.map((r) => `<tr><td style="font-weight:700;text-align:right">${esc(r.name)}</td>${multiU ? `<td>${esc(r.unit)}</td>` : ""}<td style="font-size:11px">${esc(r.work)}</td>${cn.map((n) => `<td>${esc(val(r, n))}</td>`).join("")}${hasTn ? `<td style="font-size:11px">${esc(r.tn.join("، ") || "—")}</td>` : ""}</tr>`).join("")}</table></div></div>`;
+      pop = `<div class="cu-pop"><div class="cu-ph"><b>الجدول التفصيلي — ${esc(op)}${groups.length > 1 ? ` (${groups.length} أعمال)` : ""}</b><span style="display:flex;gap:6px"><a class="cu-x" href="${href}" download="إحصائية-${esc(op)}.csv">⬇ تصدير Excel</a>${close}</span></div><div style="max-height:420px;overflow-y:auto">${tbls}</div></div>`;
     } else pop = `<div class="cu-pop"><div class="cu-ph"><b>${esc(op)}</b>${close}</div><div class="hint">ما فيه تفاصيل إضافية لهذا البند. التفاصيل تطلع لما تتعبّى «الإحصائية التفصيلية للمستفيدات» في الأعمال.</div></div>`;
   }
   let res = "";
@@ -27635,7 +27660,7 @@ function handleReportEditorAction(action, ds) {
     }
     case "xl-open": case "xl-close": case "xl-link": case "xl-paste": case "xl-apply": return impAction(action, ds);
     case "ach-set": { const c = achCfg(); S.ui.achCfg = { d: c.d, s: c.s, by: c.by }; S.ui.achCfg[ds.k] = ds.v; try { localStorage.setItem(achKey(), JSON.stringify(S.ui.achCfg)); } catch (e) { /* بدون تخزين */ } saveEntityPrefs(achKey(), { ach: { ...S.ui.achCfg } }); render(); return true; }
-    case "pc-det-tg": case "pc-det-rowadd": case "pc-det-rowdel": case "pc-det-colopen": case "pc-det-coladd": case "pc-det-coldel": case "pc-det-rescoladd": case "pc-det-rescoldel": return pcDetAction(action, ds);
+    case "pc-det-tg": case "pc-det-rowadd": case "pc-det-rowdel": case "pc-det-colopen": case "pc-det-coladd": case "pc-det-coldel": case "pc-det-rescoladd": case "pc-det-rescoldel": case "pc-det-colhide": case "pc-det-sumadd": return pcDetAction(action, ds);
     case "cu-open": S.ui.cuOpen = S.ui.cuOpen === ds.k ? "" : ds.k; render(); return true;
     case "cu-view": S.ui.cuView = ds.v; S.ui.cuOpen = ""; render(); return true;
     case "pbar-mode": S.ui.pbarMode = ds.v; render(); return true;
@@ -27807,7 +27832,8 @@ function handleReportEditorAction(action, ds) {
     case "pwc-next": { const it = pwProg(ds.pid); if (it && pwcMissKeys(it).length) { S.ui.pwEdit = null; S.ui.pwMiss = ds.pid; render(); return true; }
       const l = getItemList("programs"), ix = l.findIndex((x) => x.id === ds.pid); S.ui.pwEdit = ix >= 0 && ix < l.length - 1 ? l[ix + 1].id : null; render(); return true; }
     case "pwc-go-next": { const l = getItemList("programs"), ix = l.findIndex((x) => x.id === ds.pid); S.ui.pwMiss = null; S.ui.pwEdit = ix >= 0 && ix < l.length - 1 ? l[ix + 1].id : null; render(); return true; }
-    case "pwc-skip": { const it = pwProg(ds.pid); if (it) { it.pwSkip = { ...(it.pwSkip || {}), [ds.k]: 1 }; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); if (!pwcMissKeys(it).length) { const l = getItemList("programs"), ix = l.findIndex((x) => x.id === ds.pid); S.ui.pwMiss = null; S.ui.pwEdit = ix >= 0 && ix < l.length - 1 ? l[ix + 1].id : null; } } render(); return true; }
+    case "pwc-unskip": { const it = pwProg(ds.pid); if (it && it.pwSkip) { const o = { ...it.pwSkip }; delete o[ds.k]; it.pwSkip = o; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); } render(); return true; }
+    case "pwc-skip": { const it = pwProg(ds.pid); if (it) { it.pwSkip = { ...(it.pwSkip || {}), [ds.k]: 1 }; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); if (!ds.r && !pwcMissKeys(it).length) { const l = getItemList("programs"), ix = l.findIndex((x) => x.id === ds.pid); S.ui.pwMiss = null; S.ui.pwEdit = ix >= 0 && ix < l.length - 1 ? l[ix + 1].id : null; } } render(); return true; }
     case "pwc-go": {
       const p = pwProg(ds.pid); if (!p) return true;
       const nm = String(p.name || "").trim(); if (!nm) { alert("اكتبي «اسم العمل» أولًا"); S.ui.pwEdit = p.id; render(); return true; }

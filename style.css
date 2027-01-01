@@ -2819,3 +2819,27 @@ html body table.smc-t td:first-child,html body table.smc-t th:first-child{text-a
 .pc-nsc>.pc-ctbl .pc-cpc{text-align:center;font-weight:700;font-size:13px}
 .pc-dbody>.pc-dbtn{margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .pc-dbody>.pc-add{margin:0 0 10px}
+/* b654: أعمدة كل عمل + الجدول المنبثق لكل عمل */
+.pc-cfg{border:1px solid #ecdfe3;border-radius:14px;background:#fcf9fa;padding:12px;margin:0 0 12px;display:grid;gap:8px}
+.pc-cfg-h{display:grid;gap:2px}.pc-cfg-h b{color:#6b2337;font-size:13.5px}
+.pc-cfg-r{display:grid;grid-template-columns:auto minmax(120px,1fr) auto auto;gap:8px;align-items:center;background:#fff;border:1px solid #f1e7ea;border-radius:10px;padding:6px 8px}
+.pc-cfg-r.off{opacity:.6}.pc-cfg-r .input{min-height:36px;padding:6px 9px;font-size:13px}
+.pc-cfg-k{font-size:11.5px;color:#8a7279;white-space:nowrap}
+.pc-cfg-ck{display:inline-flex;align-items:center;gap:6px;border:1px solid #e6d8dd;background:#fff;border-radius:999px;padding:4px 10px 4px 8px;font:inherit;font-size:12px;color:#8a7279;cursor:pointer;min-height:0}
+.pc-cfg-ck i{width:26px;height:15px;border-radius:999px;background:#ddd0d5;position:relative;flex:none}
+.pc-cfg-ck i::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:.15s}
+.pc-cfg-ck.on{color:#2f7a52;border-color:#cfe6d8}.pc-cfg-ck.on i{background:#2f7a52}.pc-cfg-ck.on i::after{right:13px}
+.pc-cfg-sum{display:grid;gap:6px;border-top:1px dashed #e6d8dd;padding-top:10px}.pc-cfg-sum b{color:#6b2337;font-size:13px}
+.pc-cfg-sl{display:flex;flex-wrap:wrap;gap:6px}.pc-cfg-sl label{display:inline-flex;gap:5px;align-items:center;background:#fff;border:1px solid #ecdfe3;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+.pc-cfgn{font-style:normal;font-size:11px;background:#f3e6ea;color:#6b2337;border-radius:999px;padding:0 6px}
+.pc-sumc{text-align:center;font-weight:700;background:#faf4f6;border-radius:8px;padding:8px 4px}
+.cu-wt{margin:4px 0 12px}.cu-wn{font-weight:700;color:#4a1626;font-size:13px;margin:0 0 6px;padding-inline-start:8px;border-inline-start:3px solid #c9a45c}.cu-wn small{color:#8a7279;font-weight:500}
+.cu-tot td{background:#f3e6ea!important;color:#6b2337;font-weight:800}
+@media (max-width:640px){.pc-cfg-r{grid-template-columns:auto 1fr auto}.pc-cfg-k{grid-column:1/-1}}
+/* b655: «لا ينطبق على هذا العمل» */
+.pwc-rsec.na{border-style:solid;border-color:#e8e4e6;background:#f8f7f7}
+.pwc-rsec.na .pwc-rh b,.pwc-rsec.na .pwc-rh svg{color:#9a9196}
+.pwc-rna{font-size:11px;color:#7d7579;background:#eceaeb;border-radius:999px;padding:0 8px;line-height:19px}
+.pwc-nat{font-size:12.5px;color:#9a9196}
+.pwc-sw{margin-top:8px;display:flex;justify-content:flex-start}
+.pwc-sw .pill-btn{font-size:12px;padding:5px 12px;min-height:0}
