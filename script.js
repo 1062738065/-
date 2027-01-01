@@ -5677,14 +5677,6 @@ function renderRpxLibraryPage(embedded) {
     ${its.length ? sect2("📊 الرسوم", keysC, cl.map(([id, l]) => ["rpx:" + id, l, () => rpxChartHtml(sec, its, id)])) + sect2("🧾 الجداول", keysT, tl.map(([id, l]) => ["rpx" + "t:" + id, l, () => rpxTableHtml(sec, its, id)])) + sect2("🎨 أشكالك القديمة", keysO, oldIds.map((id) => ["shape:" + id, SHAPES_LIB[id].name, () => rpxOldHtml(sec, its, id)])) : ""}
   </div></div>`;
 }
-function rpxApplyAll(chart, table) {
-  if (!S.isAdmin) return; const cfg = JSON.parse(JSON.stringify(dashConfig())); cfg._rpx = cfg._rpx || {}; const ents = rpxLatest(rpxAllEnts());
-  RPX_SEC_IDS.forEach((sid) => { const its = rpxItems(sid, ents); if (!its.length) return; const c = cfg._rpx[sid] = cfg._rpx[sid] || {};
-    if (table) c.table = rpxTableOk(sid, its, table) ? table : "classic";
-    if (chart) { const fit = rpxChartList(sid, its).filter((x) => x[0].indexOf("old:") !== 0), pick = fit.find((x) => x[0] === chart) || fit[0]; if (pick) c.chart = pick[0]; }
-    if (!c.chart && !c.table) delete cfg._rpx[sid]; });
-  S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg);
-}
 function rpxSave(sec, kind, val) {
   if (!S.isAdmin) return; const cfg = JSON.parse(JSON.stringify(dashConfig())); cfg._rpx = cfg._rpx || {}; const c = cfg._rpx[sec] = cfg._rpx[sec] || {};
   if (val) c[kind] = val; else delete c[kind]; if (!c.chart && !c.table && !c.cmp) delete cfg._rpx[sec];
@@ -12850,19 +12842,7 @@ function handleReportsManageAction(action, ds) {
     case "rm-acc-open": { S.ui.acc = S.ui.acc || {}; S.ui.acc[ds.acc] = true; setTimeout(() => { try { const el = document.querySelector('[data-acc="' + ds.acc + '"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }, 60); break; }
     case "rm-tab": st.tab = ds.tab; break;
     case "rm-set": rmSetField(ds.key, ds.value); break;
-    case "rm-main-auto": {
-      const url = rptAutoColorUrl(d || {});
-      if (!url) { S.ui.rmColorMsg = "ارفعي صورة كليشة أو خلفية أولًا (من إعدادات الصفحة)."; break; }
-      S.ui.rmColorMsg = "جارٍ قراءة ألوان الكليشة…";
-      rptPaletteFromUrl(url, (pl) => {
-        if (!pl) { S.ui.rmColorMsg = "تعذّر استخراج ألوان واضحة من الصورة، اختاري لونًا يدويًا."; render(); return; }
-        rmSetField("mainColor", pl.main); rmSetField("thColor", "#000000");
-        const st2 = rmState(); if (st2 && st2.draft) { st2.draft.palette = pl.acc; st2.draft.tintBase = pl.tint; st2.draft.chapterBg = mixHex(pl.tint, "#ffffff", 0.55); st2.draft.thBg = mixHex(pl.main, "#ffffff", 0.72); }
-        S.ui.rmColorMsg = "تم تطبيق ألوان الكليشة: الأساس " + pl.main.toUpperCase() + " + " + pl.acc.length + " ألوان مساندة ✓"; render();
-      });
-      break;
-    }
-    case "rm-preset": { const pr = RPT_PRESETS[Number(ds.p)]; if (pr) { rmSetField("mainColor", pr.main); rmSetField("chapterBg", pr.chapterBg); rmSetField("thBg", pr.thBg); rmSetField("thColor", pr.main); } break; }
+        case "rm-preset": { const pr = RPT_PRESETS[Number(ds.p)]; if (pr) { rmSetField("mainColor", pr.main); rmSetField("chapterBg", pr.chapterBg); rmSetField("thBg", pr.thBg); rmSetField("thColor", pr.main); } break; }
     case "rm-toggle": d[ds.key] = !d[ds.key]; break;
     case "rm-kpipal": d.kpiPal = ds.v; break;
     case "rm-chartmain": d.chartMain = ds.c; break;
@@ -14632,15 +14612,6 @@ function pcItemStatsHtml0(item, d) {
   let entry = null; try { entry = getCurrentReportEntry(); } catch (e) {}
   let prev = ""; if (open && pcHasAnyStats(item)) { try { prev = pcStatsTableHtml([item], entry); } catch (e) {} }
   return `<div class="pc-sec"><button type="button" class="pc-sech" data-action="pc-sec" data-id="${esc(item.id)}"><span class="pc-sect">إحصائية الإنجاز (ماذا نعدّ؟)</span><span class="pc-scs">${chips || '<span class="hint" style="margin:0">لم تُحدّد وحدات بعد</span>'}</span><span class="pc-sch">${open ? "▴" : "▾"}</span></button>${open ? `<div class="pc-secb"><div class="hint" style="margin:0 0 8px;line-height:1.8">اختاري «ماذا نعدّ؟» (بند أو أكثر)، واكتبي المستهدف والمنجز لكل بند، والنسبة تُحسب تلقائيًا. وتحتها جدولين اختياريين لهذا العمل: المستفيدات بالتفصيل، والنتائج.</div>${pcCountBlockHtml(item, d)}${prev ? `<div class="pc-prev"><div class="subhead" style="margin-top:12px">كيف تظهر في التقرير</div><div class="rpt-wrap">${prev}</div></div>` : ""}</div>` : ""}</div>`;
-}
-function pcStatsFormHtml(d, progs) {
-  if (!(progs || []).length) return "";
-  const blocks = progs.map((p, i) => `<div class="repeat-item pc-it"><div class="repeat-item-head"><span class="repeat-item-title">${esc(String(p.name || "").trim() || "العمل / البرنامج " + (i + 1))}</span></div>${pcCountBlockHtml(p, d)}</div>`).join("");
-  let entry = null; try { entry = typeof getCurrentReportEntry === "function" ? getCurrentReportEntry() : null; } catch (e) {}
-  return `<div class="subhead" style="margin-top:22px">ماذا أنجزتِ في هذه الأعمال؟ (إحصائية الإنجاز)</div>
-    <div class="hint" style="margin-bottom:8px;line-height:1.8">لكل عمل اختاري «ماذا نعدّ؟»، ثم اكتبي المستهدف والمنجز، والنسبة تُحسب تلقائيًا. مثال: زيارة إشرافية ← مركز: المستهدف ٤٥ والمنجز ٣٨ = ٨٤٪. وتقدرين تضيفين أسماء المراكز أو الحلقات وتعلّمين المنجز منها.</div>
-    ${blocks}
-    ${pcStatsTableHtml(progs, entry)}`;
 }
 function programAchievedValue(p) {
   const a = numOrNull(p.achievedCount);
@@ -16845,11 +16816,6 @@ function pagesChecklistHtml(selected, action) {
 }
 // يرجع المصفوفة الحية (نفس المرجع المستخدم أصلًا بكل حالة toggle-*) بالاعتماد
 // على اسم الـ action — يخدم "تحديد الكل"/"إلغاء الكل" بدون تكرار منطق الحفظ.
-function permDropdownTargetArray(key) {
-  if (key === "toggle-role-perm-page") { const f = rolePermFormState(); return f.pages; }
-  if (key === "toggle-role-perm-button") { const f = rolePermFormState(); return f.buttons; }
-  return [];
-}
 
 
 // شريط تبويبات موحّد يربط الصفحات الأربع اللي صارت مدمجة منطقيًا بناءً على
@@ -19415,19 +19381,9 @@ function renderSectionFields(section, d, unit, report) {
     case "basic": return basicSectionHtml(d, unit);
     case "kpi": return kpiSectionHtml(d, report);
     case "goals": return goalsSectionHtml(d);
-    case "programs": return programsSectionHtml(d);
     case "stats": return statsSectionHtml(d);
-    case "tools": return toolsSectionHtml(d);
     case "analysis": return analysisSectionHtml(d);
     case "comparisons": return comparisonsSectionHtml(d);
-    case "strengths": return strengthsSectionHtml(d);
-    case "challenges": return challengesSectionHtml(d);
-    case "improvement": return improvementSectionHtml(d);
-    case "initiatives": return initiativesSectionHtml(d);
-    case "impact": return impactSectionHtml(d);
-    case "recommendations": return recommendationsSectionHtml(d);
-    case "nextplan": return nextplanSectionHtml(d);
-    case "evidence": return evidenceSectionHtml(d);
     case "review": return reviewSectionHtml(d, report);
     default: return genericSectionHtml(section, d);
   }
@@ -20255,49 +20211,6 @@ function goalAddInlineHtml(goalId, kind, onlyOpen) {
 }
 
 /* ---- الأعمال والبرامج ---- */
-function programsSectionHtml(d) {
-  const programs = d.programs || [];
-  const customWorkTypes = d.customWorkTypes || [];
-  const rows = programs.map((p, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">العمل / البرنامج ${i + 1}</span>${removeBtn("programs", p.id)}</div>
-      ${fieldWrap("نوع العمل", true, expandableSelectHtml("workType", p.workType, WORK_TYPES_BASE, customWorkTypes, "اختاري نوع العمل", "أخرى", "programs", p.id))}
-      <div class="subhead">بيانات العمل</div>
-      ${fieldWrap("اسم العمل", true, inp("programs", p.id, "name", p.name, "اسم العمل أو البرنامج"))}
-      ${fieldWrap("الهدف منه", txt("programs", p.id, "goal", p.goal, "ما الهدف من هذا العمل؟"))}
-      ${fieldWrap("الفئة المستهدفة", inp("programs", p.id, "targetGroup", p.targetGroup, "مثال: طالبات المرحلة المتوسطة"))}
-      <div class="row-flex">
-        ${fieldWrap("العدد المستهدف", inp("programs", p.id, "targetCount", p.targetCount, "0", "number"))}
-        ${fieldWrap("عدد المستفيدات الفعلي", inp("programs", p.id, "actualBeneficiaries", p.actualBeneficiaries, "0", "number"))}
-      </div>
-      <div class="row-flex">
-        ${fieldWrap("تاريخ البداية", inp("programs", p.id, "startDate", p.startDate, "", "date"))}
-        ${fieldWrap("تاريخ النهاية", inp("programs", p.id, "endDate", p.endDate, "", "date"))}
-      </div>
-      ${fieldWrap("مقر التنفيذ", inp("programs", p.id, "location", p.location, "مكان التنفيذ"))}
-      ${fieldWrap("حضوري / عن بُعد / مدمج", radio("programs", p.id, "deliveryMode", p.deliveryMode, DELIVERY_MODES))}
-      ${fieldWrap("الجهة المنفذة", inp("programs", p.id, "executingEntity", p.executingEntity, "الجهة المسؤولة عن التنفيذ"))}
-      ${fieldWrap("الجهات المشاركة", inp("programs", p.id, "participatingEntities", p.participatingEntities, "الجهات المشاركة، إن وجدت"))}
-      ${fieldWrap("المسؤولة عن التنفيذ", inp("programs", p.id, "responsiblePerson", p.responsiblePerson, "اسم المسؤولة"))}
-      <div class="subhead">حالة التنفيذ</div>
-      ${fieldWrap("حالة التنفيذ", radio("programs", p.id, "executionStatus", p.executionStatus, EXECUTION_STATUSES))}
-      <div class="subhead">مستوى الإنجاز</div>
-      <div class="row-flex">
-        ${fieldWrap("نسبة الإنجاز", inp("programs", p.id, "completionPercent", p.completionPercent, "0", "number"))}
-        ${fieldWrap("عدد الحاضرات", inp("programs", p.id, "attendeesCount", p.attendeesCount, "0", "number"))}
-      </div>
-      <div class="row-flex">
-        ${fieldWrap("نسبة الحضور", inp("programs", p.id, "attendanceRate", p.attendanceRate, "0", "number"))}
-        ${fieldWrap("نسبة الاستمرار", inp("programs", p.id, "continuationRate", p.continuationRate, "0", "number"))}
-      </div>
-      <div class="row-flex">
-        ${fieldWrap("التكلفة المعتمدة", inp("programs", p.id, "approvedCost", p.approvedCost, "0", "number"))}
-        ${fieldWrap("التكلفة الفعلية", inp("programs", p.id, "actualCost", p.actualCost, "0", "number"))}
-      </div>
-      ${fieldWrap("أبرز نتيجة", true, txt("programs", p.id, "highlightResult", p.highlightResult, "أبرز نتيجة تحققت من هذا العمل"))}
-    </div>`).join("");
-  return `${rows}${pillBtn("إضافة برنامج أو عمل", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "programs" } })}${pcStatsFormHtml(d, d.programs || [])}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
-}
 
 /* =============================== تحليل الاستبانة (لصق الجدول أو رابط Google) ===== */
 const SV_LIKERT_RAW = [
@@ -20537,21 +20450,6 @@ function toolFieldsOrderedHtml(schema, item, d) {
   mv("toolLink", "relatedProgram"); mv("applicationDate", "targetGroup");
   const post = POST.map((id) => all.find((f) => f.id === id)).filter(Boolean);
   return renderSchemaFieldsHtml(pre, schema.arrayKey, item.id, item, d) + svToolBlockHtml(item) + renderSchemaFieldsHtml(post, schema.arrayKey, item.id, item, d) + sbBlockHtml(item);
-}
-function svRespFieldHtml(t) {
-  const auto = !!(t.autoFields && t.autoFields.respondentsCount) && !t.respManual;
-  if (auto) return fieldWrapH("عدد المستجيبات", "من نتائج الأداة (للقراءة فقط)", readonlyBox(String(t.respondentsCount == null ? "" : t.respondentsCount)) + `<button type="button" class="pill-btn pill-ghost" data-action="tool-resp-manual" data-id="${esc(t.id)}" style="margin-top:6px">تعديل يدوي</button>`);
-  return fieldWrapH("عدد المستجيبات", t.analysis ? "معدَّل يدويًا" : "من أجبن فعلًا. يُعبَّأ تلقائيًا عند قراءة النتائج", inp("tools", t.id, "respondentsCount", t.respondentsCount, "0", "number"));
-}
-function svResultBlockHtml(t) {
-  return `<div class="subhead">نتيجة القياس</div>
-    <div class="hint" style="margin-bottom:8px">تُعبَّأ تلقائيًا بعد قراءة نتائج الأداة، وتقدرين تعدّلينها.${t.analysis ? "" : " ولا تظهر تلقائيًا بدون قراءة النتائج، فاكتبيها يدويًا."}</div>
-    ${fieldWrapH("النتيجة الرئيسية", "رقم واحد يلخّص الأداة، مثل: رضا عام ٨٦٪", inp("tools", t.id, "resultMain", t.resultMain, "مثال: ٨٦٪"))}
-    <div class="row-flex">
-      ${fieldWrapH("أعلى بند", "أفضل محور أو سؤال", inp("tools", t.id, "resultTop", t.resultTop, "مثال: وضوح المحتوى ٩٢٪"))}
-      ${fieldWrapH("أدنى بند", "أضعف محور أو سؤال", inp("tools", t.id, "resultLow", t.resultLow, "مثال: مدة الدورة ٧١٪"))}
-    </div>
-    ${fieldWrapH("تفسير مختصر", "جملة أو جملتان تشرحان النتيجة", txt("tools", t.id, "resultNote", t.resultNote, "تفسير النتيجة"))}`;
 }
 function svFillResult(t) {
   const a = t.analysis; if (!a) return;
@@ -20968,22 +20866,6 @@ function svPrevReports() {
   const list = (S.reports && S.reports[S.currentUnitId]) || [];
   return list.filter((r) => r.id !== S.currentReportId && ((r.sections && r.sections.tools && r.sections.tools.data && r.sections.tools.data.tools) || []).some((t) => t.analysis));
 }
-function svFillBlockHtml(d) {
-  const tools = svReportTools();
-  if (!tools.length) return `<div class="hint" style="background:${GRAY_BG};border-radius:10px;padding:9px 12px;margin-bottom:14px;">لتعبئة هذا القسم تلقائيًا: حلّلي استبانة من قسم «أدوات القياس» (رابط أو لصق) ثم ارجعي هنا.</div>`;
-  const prev = svPrevReports();
-  const toolId = S.ui.svFillTool && tools.some((t) => t.id === S.ui.svFillTool) ? S.ui.svFillTool : tools[0].id;
-  const prevId = S.ui.svPrevRep || "";
-  const m = S.ui.svFillMsg;
-  return `<div style="padding:12px;border-radius:12px;background:${GRAY_BG};margin-bottom:16px;">
-    <div style="font-size:13px;font-weight:800;margin-bottom:6px;">تعبئة التحليل من الأداة</div>
-    ${tools.length > 1 ? `<div class="field"><label class="field-label">الأداة</label><select class="input" data-sv-filltool="1">${tools.map((t) => `<option value="${esc(t.id)}" ${t.id === toolId ? "selected" : ""}>${esc(t.name || "أداة")}</option>`).join("")}</select></div>` : ""}
-    <div class="field"><label class="field-label">الفترة السابقة للمقارنة (اختياري)</label><select class="input" data-sv-prev="1"><option value="">بدون مقارنة</option>${prev.map((r) => `<option value="${esc(r.id)}" ${r.id === prevId ? "selected" : ""}>${esc(r.label || "تقرير")}</option>`).join("")}</select></div>
-    <button type="button" class="pill-btn pill-primary" data-action="sv-fill">تعبئة التحليل من الأداة</button>
-    <div class="hint" style="margin-top:6px;">يعبّي الحقول الفارغة فقط (أو اللي عُبّيت تلقائيًا قبل). «الأثر» و«سبب التغير» تكتبينهم أنتِ.</div>
-    ${m ? `<div class="hint" style="margin-top:6px;font-weight:700;color:${m.kind === "err" ? DANGER : GREEN};">${esc(m.text)}</div>` : ""}
-  </div>`;
-}
 function svFillSection() {
   const tools = svReportTools();
   const t = tools.find((x) => x.id === S.ui.svFillTool) || tools[0];
@@ -21027,35 +20909,6 @@ function svAnalysisTextBlocks(an, tb) {
     tb("أبرز نتيجة تحتاج تحسين", an.improvementResult) + tb("حجم الفجوة", an.improvementGapSize) + tb("أين ظهر القصور", an.improvementWeaknessLocation) + tb("الأسباب المحتملة", an.improvementCauses) + tb("الإجراء المقترح", an.improvementAction) + tb("ملاحظات", an && typeof an === "object" ? ("programId" in an ? an.notes : an.genNotes) : "");
 }
 /* ---- أدوات القياس ---- */
-function toolsSectionHtml(d) {
-  const tools = d.tools || [];
-  const customToolTypes = d.customToolTypes || [];
-  const rows = tools.map((t, i) => {
-    const responseRate = svResponseRate(t);
-    return `<div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">أداة القياس ${i + 1}</span>${removeBtn("tools", t.id)}</div>
-      ${fieldWrapH("نوع الأداة", "يحدد طريقة التحليل",  true, expandableSelectHtml("toolType", t.toolType, MEASUREMENT_TOOL_TYPES, customToolTypes, "اختاري نوع الأداة", "أخرى", "tools", t.id))}
-      <div class="subhead">بيانات الأداة</div>
-      ${fieldWrapH("اسم الأداة", "العنوان الذي يظهر في التقرير",  true, inp("tools", t.id, "name", t.name, "اسم أداة القياس"))}
-      ${fieldWrapH("الهدف من استخدامها", "ماذا تقيس الأداة ولماذا استُخدمت",  txt("tools", t.id, "purpose", t.purpose, "لماذا استُخدمت هذه الأداة؟"))}
-      ${fieldWrapH("الجهة أو البرنامج المرتبط بها", "يربط الأداة ببرنامج التقرير وتحليله",  (rptProgramNames().length ? sel("tools", t.id, "relatedProgram", t.relatedProgram, [...new Set([...rptProgramNames(), ...(t.relatedProgram ? [t.relatedProgram] : [])])], "بدون ربط") : inp("tools", t.id, "relatedProgram", t.relatedProgram, "مثال: دورة إدارة الوقت")))}
-      ${fieldWrapH("رابط نسخة الأداة", "رابط نموذج الأداة نفسه",  inp("tools", t.id, "toolLink", t.toolLink, "https://..."))}
-      ${fieldWrapH("الفئة التي طبقت عليها", "من طُبقت عليهم الأداة",  inp("tools", t.id, "targetGroup", t.targetGroup, "مثال: الموظفات"))}
-      ${fieldWrapH("تاريخ التطبيق", "متى طُبقت الأداة",  inp("tools", t.id, "applicationDate", t.applicationDate, "", "date"))}
-      <div class="row-flex">
-        ${fieldWrapH("حجم المجتمع", "كل الفئة المعنية",  inp("tools", t.id, "populationSize", t.populationSize, "0", "number"))}
-        ${fieldWrapH("حجم العينة", "من استُهدفوا بالأداة",  inp("tools", t.id, "sampleSize", t.sampleSize, "0", "number"))}
-      </div>
-      ${svToolBlockHtml(t)}
-      ${svRespFieldHtml(t)}
-      ${fieldWrapH("نسبة الاستجابة", "تُحسب تلقائيًا: المستجيبات ÷ العينة",  readonlyBox(responseRate != null ? `${responseRate}٪` : "تُحسب تلقائيًا بعد إدخال حجم العينة وعدد المستجيبات"))}
-      ${svResultBlockHtml(t)}
-      <div class="subhead">جودة نتائج الأداة</div>
-      ${fieldWrap("", sel("tools", t.id, "resultQuality", t.resultQuality, TOOL_RESULT_QUALITY, "اختاري جودة النتائج"))}
-    </div>`;
-  }).join("");
-  return `${rows}${pillBtn("إضافة أداة قياس", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "tools" } })}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
-}
 
 /* ---- تحليل لكل عمل أو برنامج: يرتبط بالعمل ويظهر في بطاقته داخل التقرير ---- */
 /* b519: «الخلاصة التحليلية» صارت لكل تحليل — القديمة العامة: تحليل واحد ← تنتقل له، أكثر ← تبقى خلاصة «التحليل العام» */
@@ -21139,191 +20992,24 @@ function comparisonsSectionHtml(d) {
 }
 /* ---- تحليل النتائج ---- */
 function analysisSectionHtml(d) {
-  if (S.ui.pwModalBack && S.ui.progFocus) return programAnalysesFormHtml(d);
+  /* b684: الصفحة الكاملة القديمة انشالت — القسم يفتح بس كنافذة من بطاقات الأعمال (وأي طريق ثاني يرجع للأعمال) */
   if (S.ui.pwModalBack && S.ui.pwcGenMode) return programAnalysesFormHtml(d) + (cmpSecOn() ? "" : `<div class="subhead">المقارنة بالفترة السابقة</div>` + comparisonsSectionHtml(d));
-  const comparisons = d.comparisons || [];
-  // حقول المقارنة نفسها صارت مُدارة من محرك الحقول العام (SECTION_FIELD_SCHEMAS.
-  // analysisComparisons)، فتقدرين تضيفين/تعدّلين/ترتّبين حقولها من "إدارة حقول
-  // الأقسام" رغم إن باقي القسم (النتيجة الإيجابية/التحسين/الخلاصة) يبقى ثابتًا
-  // بالكود كما هو (حقول فردية، مو قائمة متكررة، فما تحتاج إدارة ذاتية).
-  const comparisonsSchema = SECTION_FIELD_SCHEMAS.analysisComparisons;
-  const expandedId = schemaExpandedItemId("comparisons", comparisons);
-  const rows = comparisons.map((c, i) => {
-    const isOpen = comparisons.length === 1 || c.id === expandedId;
-    const head = `<div class="repeat-item-head" style="cursor:pointer;" data-action="toggle-repeat-item" data-arr="comparisons" data-id="${esc(c.id)}"><span class="repeat-item-title">مقارنة ${i + 1}${isOpen ? "" : ` — ${esc(c.topic || "")}`}</span>${removeBtn("comparisons", c.id)}</div>`;
-    if (!isOpen) return `<div class="repeat-item">${head}</div>`;
-    return `<div class="repeat-item">${head}${renderSchemaFieldsHtml(comparisonsSchema.fields, "comparisons", c.id, c, d)}</div>`;
-  }).join("");
-  return `
-    ${svFillBlockHtml(d)}
-    <div class="hint" style="background:${GRAY_BG};border-radius:10px;padding:9px 12px;margin-bottom:18px;">يظهر هذا القسم بعد إدخال المؤشرات وأدوات القياس.</div>
-    ${programAnalysesFormHtml(d)}
-    ${cmpSecOn() ? "" : `<div class="subhead">المقارنة بالفترة السابقة</div>` + comparisonsSectionHtml(d)}
-    <div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
+  return programAnalysesFormHtml(d);
 }
 
 /* ---- نقاط القوة ---- */
-function strengthsSectionHtml(d) {
-  const items = d.strengths || [];
-  const customAreas = d.customStrengthAreas || [];
-  const MAX = 5;
-  const rows = items.map((item, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">نقطة القوة ${i + 1}</span>${removeBtn("strengths", item.id)}</div>
-      ${fieldWrap("اسم نقطة القوة", true, inp("strengths", item.id, "name", item.name, "مثال: قيادة داعمة ومتابعة مستمرة"))}
-      ${fieldWrap("مجال نقطة القوة", true, expandableSelectHtml("area", item.area, STRENGTH_AREAS_BASE, customAreas, "اختاري مجال نقطة القوة", "أخرى", "strengths", item.id))}
-      <div class="subhead">بيانات نقطة القوة</div>
-      ${fieldWrap("وصف نقطة القوة", true, txt("strengths", item.id, "description", item.description, "اشرحي نقطة القوة"))}
-      ${fieldWrap("الدليل عليها", txt("strengths", item.id, "evidence", item.evidence, "ما الدليل أو الرقم الذي يثبتها؟"))}
-      ${fieldWrap("أثرها", txt("strengths", item.id, "impact", item.impact, "ما أثر هذه النقطة على العمل أو المستفيدات؟"))}
-      ${fieldWrap("هل هي مستمرة أم مرتبطة بفترة؟", radio("strengths", item.id, "continuity", item.continuity, CONTINUITY_OPTIONS))}
-      ${fieldWrap("كيف يمكن المحافظة عليها؟", txt("strengths", item.id, "maintainHow", item.maintainHow, "ما الإجراءات اللازمة للحفاظ عليها؟"))}
-      ${fieldWrap("هل يمكن نقلها إلى وحدات أخرى؟", radio("strengths", item.id, "transferable", item.transferable, YES_NO_OPTIONS))}
-    </div>`).join("");
-  return `
-    ${pillBtn(items.length >= MAX ? "بلغتِ الحد الأقصى (5 نقاط)" : "إضافة نقطة قوة", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-strength", disabled: items.length >= MAX })}
-    <div style="margin:14px 0;">${rows}</div>
-    ${notesFieldHtml(d)}`;
-}
 
 /* ---- الصعوبات والتحديات ---- */
-function challengesSectionHtml(d) {
-  const items = d.challenges || [];
-  const customAreas = d.customChallengeAreas || [];
-  const rows = items.map((item, i) => `
-    <div class="repeat-item rpt-chl">
-      <div class="repeat-item-head"><span class="repeat-item-title">الصعوبة ${i + 1}</span>${removeBtn("challenges", item.id)}</div>
-      ${fieldWrap("اسم الصعوبة", true, inp("challenges", item.id, "name", item.name, "مثال: نقص الكادر المؤهل"))}
-      ${fieldWrap("مجال الصعوبة", true, expandableSelectHtml("area", item.area, CHALLENGE_AREAS_BASE, customAreas, "اختاري مجال الصعوبة", "أخرى", "challenges", item.id))}
-      ${fieldWrap("مستوى الصعوبة", sel("challenges", item.id, "severity", item.severity, CHALLENGE_SEVERITY))}
-      ${fieldWrap("نطاق الصعوبة", sel("challenges", item.id, "scope", item.scope, CHALLENGE_SCOPE))}
-      <div class="subhead">بيانات الصعوبة</div>
-      ${fieldWrap("وصف الصعوبة", true, txt("challenges", item.id, "description", item.description))}
-      ${fieldWrap("سببها الجذري", txt("challenges", item.id, "rootCause", item.rootCause))}
-      ${fieldWrap("أثرها في الأداء", txt("challenges", item.id, "performanceImpact", item.performanceImpact))}
-      ${fieldWrap("متى بدأت؟", inp("challenges", item.id, "startedWhen", item.startedWhen, "", "date"))}
-      ${fieldWrap("هل تكررت سابقًا؟", sel("challenges", item.id, "recurred", item.recurred, YES_NO_OPTIONS))}
-      ${fieldWrap("الإجراء الذي اتخذته الوحدة", txt("challenges", item.id, "actionTaken", item.actionTaken))}
-      ${fieldWrap("نتيجة الإجراء", txt("challenges", item.id, "actionResult", item.actionResult))}
-      ${fieldWrap("هل ما زالت قائمة؟", sel("challenges", item.id, "stillOngoing", item.stillOngoing, YES_NO_OPTIONS))}
-      ${fieldWrap("الدعم أو القرار المطلوب", txt("challenges", item.id, "supportNeeded", item.supportNeeded))}
-      ${routeUnitBannerHtml(item)}${fieldWrap("يُرفع إلى", sel("challenges", item.id, "routeTo", item.routeTo, [...new Set([...routeUpOptions(), ...(item.routeTo ? [item.routeTo] : [])])], "اختاري الجهة التي يصلها البند"))}${fieldWrap("الجهة المقترحة للمعالجة", expandableSelectHtml("proposedHandler", item.proposedHandler, CHALLENGE_HANDLERS_BASE, d.customChallengeHandlers || [], "اختاري الجهة", "أخرى (إضافة جهة)", "challenges", item.id))}
-      ${fieldWrap("المدة اللازمة للمعالجة", inp("challenges", item.id, "resolutionTime", item.resolutionTime, "مثال: أسبوعان"))}
-    </div>`).join("");
-  return `${pillBtn("إضافة صعوبة", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "challenges" } })}<div style="margin:14px 0;">${rows}</div>${notesFieldHtml(d)}`;
-}
 
 /* ---- فرص التحسين ---- */
-function improvementSectionHtml(d) {
-  const items = d.opportunities || [];
-  const rows = items.map((item, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">فرصة التحسين ${i + 1}</span>${removeBtn("opportunities", item.id)}</div>
-      ${fieldWrap("اسم فرصة التحسين", true, inp("opportunities", item.id, "name", item.name, "مثال: تسريع الاستجابة لطلبات المستفيدات"))}
-      ${fieldWrap("المجال الذي يمكن تحسينه", true, inp("opportunities", item.id, "field", item.field, "مثال: سرعة الاستجابة للطلبات"))}
-      ${fieldWrap("الوضع الحالي", txt("opportunities", item.id, "currentStatus", item.currentStatus))}
-      ${fieldWrap("الوضع المرغوب", txt("opportunities", item.id, "desiredStatus", item.desiredStatus))}
-      ${fieldWrap("الفجوة بينهما", txt("opportunities", item.id, "gap", item.gap))}
-      ${fieldWrap("الإجراء التحسيني", txt("opportunities", item.id, "action", item.action))}
-      ${fieldWrap("الأثر المتوقع", txt("opportunities", item.id, "expectedImpact", item.expectedImpact))}
-      <div style="display:flex;gap:12px;flex-wrap:wrap;"><div style="flex:1 1 200px;min-width:0;">${fieldWrap("سهولة التنفيذ", sel("opportunities", item.id, "ease", item.ease, IMPROVEMENT_EASE_OPTIONS, "اختاري"))}</div><div style="flex:1 1 200px;min-width:0;">${fieldWrap("الأولوية", sel("opportunities", item.id, "priority", item.priority, IMPROVEMENT_PRIORITY_OPTIONS, "اختاري"))}</div></div>
-      ${fieldWrap("المسؤولة", inp("opportunities", item.id, "responsiblePerson", item.responsiblePerson, "اسم المسؤولة"))}
-      ${fieldWrap("تاريخ التنفيذ", inp("opportunities", item.id, "implementationDate", item.implementationDate, "", "date"))}
-      ${fieldWrap("مؤشر قياس نجاح التحسين", inp("opportunities", item.id, "successIndicator", item.successIndicator, "كيف ستعرفين أن التحسين نجح؟"))}
-    </div>`).join("");
-  return `${pillBtn("إضافة فرصة تحسين", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "opportunities" } })}<div style="margin:14px 0;">${rows}</div>${notesFieldHtml(d)}`;
-}
 
 /* ---- المبادرات والممارسات النوعية ---- */
-function initiativesSectionHtml(d) {
-  const items = d.initiatives || [];
-  const rows = items.map((item, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">المبادرة ${i + 1}</span>${removeBtn("initiatives", item.id)}</div>
-      ${fieldWrap("نوع المدخل", true, sel("initiatives", item.id, "entryType", item.entryType, INITIATIVE_ENTRY_TYPES, "اختاري نوع المدخل"))}
-      <div class="subhead">بيانات المبادرة</div>
-      ${fieldWrap("اسم المبادرة", true, inp("initiatives", item.id, "name", item.name, "اسم المبادرة أو الممارسة"))}
-      ${fieldWrap("المشكلة التي تعالجها", txt("initiatives", item.id, "problem", item.problem))}
-      ${fieldWrap("الفكرة باختصار", txt("initiatives", item.id, "ideaSummary", item.ideaSummary))}
-      ${fieldWrap("الفئة المستهدفة", inp("initiatives", item.id, "targetGroup", item.targetGroup, "مثال: طالبات المستوى الأول"))}
-      ${fieldWrap("مرحلة المبادرة", sel("initiatives", item.id, "stage", item.stage, INITIATIVE_STAGES, "اختاري مرحلة المبادرة"))}
-      ${fieldWrap("عدد المستفيدات", inp("initiatives", item.id, "beneficiariesCount", item.beneficiariesCount, "0", "number"))}
-      ${fieldWrap("النتائج الأولية", txt("initiatives", item.id, "preliminaryResults", item.preliminaryResults))}
-      ${fieldWrap("الأثر المقاس", txt("initiatives", item.id, "measuredImpact", item.measuredImpact))}
-      ${fieldWrap("التكلفة", inp("initiatives", item.id, "cost", item.cost, "مثال: 3500 ريال أو بدون تكلفة"))}
-      ${fieldWrap("قابلية الاستمرار", radio("initiatives", item.id, "sustainability", item.sustainability, YES_NO_OPTIONS))}
-      ${fieldWrap("قابلية التعميم", radio("initiatives", item.id, "scalability", item.scalability, YES_NO_OPTIONS))}
-      ${fieldWrap("الاحتياجات", txt("initiatives", item.id, "needs", item.needs, "ما الدعم أو الموارد المطلوبة؟"))}
-      ${fieldWrap("رابط ملف المبادرة", inp("initiatives", item.id, "fileLink", item.fileLink, "رابط المستند أو العرض التقديمي"))}
-    </div>`).join("");
-  return `${pillBtn("إضافة مبادرة", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "initiatives" } })}<div style="margin:14px 0;">${rows}</div>${notesFieldHtml(d)}`;
-}
 
 /* ---- الأثر وقصص النجاح ---- */
-function impactSectionHtml(d) {
-  const items = d.impactStories || [];
-  const rows = items.map((item, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">قصة الأثر ${i + 1}</span>${removeBtn("impactStories", item.id)}</div>
-      ${fieldWrap("نوع الأثر", true, sel("impactStories", item.id, "impactType", item.impactType, IMPACT_TYPES, "اختاري نوع الأثر"))}
-      <div class="subhead">بناء قصة الأثر</div>
-      ${fieldWrap("عنوان مختصر", true, inp("impactStories", item.id, "title", item.title, "عنوان قصة الأثر"))}
-      ${fieldWrap("وصف الوضع قبل التدخل", txt("impactStories", item.id, "beforeSituation", item.beforeSituation))}
-      ${fieldWrap("التدخل أو البرنامج المنفذ", txt("impactStories", item.id, "intervention", item.intervention))}
-      ${fieldWrap("التغير الذي حدث", txt("impactStories", item.id, "change", item.change))}
-      ${fieldWrap("الدليل على التغير", txt("impactStories", item.id, "evidence", item.evidence))}
-      ${fieldWrap("عدد المستفيدات", inp("impactStories", item.id, "beneficiariesCount", item.beneficiariesCount, "0", "number"))}
-      ${fieldWrap("مدة ظهور الأثر", inp("impactStories", item.id, "impactDuration", item.impactDuration, "مثال: شهرين"))}
-      ${fieldWrap("هل الأثر مستمر؟", radio("impactStories", item.id, "ongoing", item.ongoing, YES_NO_OPTIONS))}
-      ${fieldWrap("شهادة مستفيدة إن وجدت", txt("impactStories", item.id, "testimonial", item.testimonial, "اقتباس أو شهادة من مستفيدة"))}
-      ${fieldWrap("رابط الشاهد", inp("impactStories", item.id, "evidenceLink", item.evidenceLink, "https://..."))}
-      ${fieldWrap("هل يسمح بعرض القصة في التقرير العام؟", radio("impactStories", item.id, "publicConsent", item.publicConsent, YES_NO_OPTIONS))}
-    </div>`).join("");
-  return `${pillBtn("إضافة قصة أثر", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "impactStories" } })}<div style="margin:14px 0;">${rows}</div>${notesFieldHtml(d)}`;
-}
 
 /* ---- التوصيات ---- */
-function recommendationsSectionHtml(d) {
-  const items = d.recommendations || [];
-  const rows = items.map((item, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">التوصية ${i + 1}</span>${removeBtn("recommendations", item.id)}</div>
-      ${fieldWrap("مصدر التوصية", true, sel("recommendations", item.id, "source", item.source, RECOMMENDATION_SOURCES, "اختاري مصدر التوصية"))}
-      ${fieldWrap("مستوى التوصية", true, sel("recommendations", item.id, "level", item.level, RECOMMENDATION_LEVELS, "اختاري مستوى التوصية"))}
-      ${fieldWrap("يُرفع إلى", sel("recommendations", item.id, "routeTo", item.routeTo, [...new Set([...routeUpOptions(), ...(item.routeTo ? [item.routeTo] : [])])], "اختاري الجهة التي يصلها البند"))}
-      <div class="subhead">بيانات التوصية</div>
-      ${fieldWrap("نص التوصية", true, txt("recommendations", item.id, "text", item.text, "نص التوصية بوضوح"))}
-      ${fieldWrap("الدليل الذي بنيت عليه", txt("recommendations", item.id, "evidenceBasis", item.evidenceBasis))}
-      ${fieldWrap("النتيجة المتوقعة", txt("recommendations", item.id, "expectedResult", item.expectedResult))}
-      ${fieldWrap("الأولوية", radio("recommendations", item.id, "priority", item.priority, RECOMMENDATION_PRIORITIES))}
-      ${fieldWrap("الجهة المسؤولة", inp("recommendations", item.id, "responsibleParty", item.responsibleParty, "الجهة المسؤولة عن التنفيذ"))}
-      ${fieldWrap("الجهات المساندة", inp("recommendations", item.id, "supportingParties", item.supportingParties, "الجهات المساندة، إن وجدت"))}
-      ${fieldWrap("المدة المقترحة", inp("recommendations", item.id, "proposedDuration", item.proposedDuration, "مثال: شهر واحد"))}
-      ${fieldWrap("التكلفة المتوقعة", inp("recommendations", item.id, "expectedCost", item.expectedCost, "مثال: 2000 ريال أو بدون تكلفة"))}
-      ${fieldWrap("مؤشر تحقق التوصية", inp("recommendations", item.id, "indicator", item.indicator, "كيف ستعرفين أن التوصية تحققت؟"))}
-    </div>`).join("");
-  return `${pillBtn("إضافة توصية", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "recommendations" } })}<div style="margin:14px 0;">${rows}</div>${notesFieldHtml(d)}`;
-}
 
 /* ---- خطة الفترة القادمة ---- */
-function nextplanSectionHtml(d) {
-  const items = d.mainTasks || [];
-  const MIN = 3, MAX = 5;
-  const rows = items.map((item, i) => `
-    <div class="repeat-item">
-      <div class="repeat-item-head"><span class="repeat-item-title">العمل الرئيسي ${i + 1}</span>${removeBtn("mainTasks", item.id)}</div>
-      ${fieldWrap("اسم العمل الرئيسي", true, inp("mainTasks", item.id, "name", item.name, "اسم العمل المخطط له في الفترة القادمة"))}
-      ${fieldWrap("الهدف منه", txt("mainTasks", item.id, "goal", item.goal))}
-      ${fieldWrap("المسؤولة عنه", inp("mainTasks", item.id, "responsiblePerson", item.responsiblePerson, "اسم المسؤولة"))}
-      ${fieldWrap("الموعد المتوقع", inp("mainTasks", item.id, "expectedDate", item.expectedDate, "", "date"))}
-    </div>`).join("");
-  return `
-    <div class="hint" style="background:${GRAY_BG};border-radius:10px;padding:9px 12px;margin-bottom:14px;">تضيف الوحدة من ${MIN} إلى ${MAX} أعمال رئيسة فقط لخطة الفترة القادمة.</div>
-    ${pillBtn(items.length >= MAX ? `بلغتِ الحد الأقصى (${MAX} أعمال)` : "إضافة عمل رئيسي", { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: "mainTasks" }, disabled: items.length >= MAX })}
-    <div style="margin:14px 0;">${rows}</div>
-    ${items.length > 0 && items.length < MIN ? `<div class="hint bad">أضيفي ${MIN - items.length} عمل/أعمال إضافية على الأقل لاستيفاء الحد الأدنى (${MIN}).</div>` : ""}
-    ${notesFieldHtml(d)}`;
-}
 
 /* ---- الشواهد والمرفقات ---- */
 const EVD_IMG_UPLOAD = true; // موقع الشيت يُغلقها عند البناء (حدّ حجم الخلية)
@@ -26073,20 +25759,12 @@ function attachClickListener() {
       case "dash-prev-toggle": { if (S.ui.dashPrevOff) { S.ui.dashPrevOff = false; S.ui.dashPrevKind = (DASH_KINDS.some((k) => k.id === S.ui.dashKindTab) ? S.ui.dashKindTab : "unit"); } else { S.ui.dashPrevOff = true; S.ui.dashPrevKind = ""; } render(); break; }
       case "imp-cell": S.ui.impCell = S.ui.impCell === ds.c ? "" : ds.c; render(); break;
       case "ind-all-toggle": { S.ui.indAll = S.ui.indAll || {}; S.ui.indAll[ds.grp] = !S.ui.indAll[ds.grp]; render(); break; }
-      case "dash-order-toggle": { S.ui.dashOrderOpen = !S.ui.dashOrderOpen; render(); break; }
-      case "vw-pend": {
+            case "vw-pend": {
         if (/^ss\|/.test(ds.ctx || "") && S.isAdmin) { const sec = ds.ctx.slice(3); const cfg = JSON.parse(JSON.stringify(dashConfig())); cfg._secShapes = cfg._secShapes || {}; if (ds.val) cfg._secShapes[sec] = ds.val; else delete cfg._secShapes[sec]; S.ui.vwPend = null; S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break; }
         S.ui.vwPend = { ctx: ds.ctx, val: ds.val }; render(); break; }
-      case "vw-pend-cancel": { S.ui.vwPend = null; render(); break; }
-      case "vw-cat": { S.ui.vwCat = ds.cat; render(); break; }
-      case "cc-sort": { S.ui.ccSort = { ...(S.ui.ccSort || {}), [ds.id]: ds.v }; render(); break; }
-      case "ss-card": { S.ui.ssOpenCard = !S.ui.ssOpenCard; break; }
-      case "lvl-lib": { if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; } const d = JSON.parse(JSON.stringify(rptSettings("final"))); const cur = new Set((d.levelHidden || {})[ds.lvl] || []); if (cur.has(ds.key)) cur.delete(ds.key); else cur.add(ds.key); d.levelHidden = { ...(d.levelHidden || {}), [ds.lvl]: [...cur] }; rptSave("final", d); if (S.ui.rm) S.ui.rm.draft = null; render(); break; }
-      case "ss-pick": { S.ui.ssOpen = S.ui.ssOpen === ds.sec ? "" : ds.sec; render(); break; }
-      case "ss-set": { if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; } const cfg = JSON.parse(JSON.stringify(dashConfig())); cfg._secShapes = cfg._secShapes || {}; if (ds.val) cfg._secShapes[ds.sec] = ds.val; else delete cfg._secShapes[ds.sec]; S.ui.vwPend = null; S.ui.ssOpen = ""; S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break; }
-      case "vw-pick": { const k = ds.kind + "|" + ds.key; S.ui.vwOpen = S.ui.vwOpen === k ? "" : k; render(); break; }
-      case "vw-set": { if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; } const cfg = JSON.parse(JSON.stringify(dashConfig())); cfg[ds.kind] = cfg[ds.kind] || {}; cfg[ds.kind].view = cfg[ds.kind].view || {}; if (ds.val) cfg[ds.kind].view[ds.key] = ds.val; else delete cfg[ds.kind].view[ds.key]; S.ui.vwPend = null; S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break; }
-      case "cc-add": { dashCCSave(ds.kind, (c) => c.cards.push({ id: uid("cc"), title: "", secs: [], view: "report", shape: "" })); render(); break; }
+                  case "cc-sort": { S.ui.ccSort = { ...(S.ui.ccSort || {}), [ds.id]: ds.v }; render(); break; }
+            case "lvl-lib": { if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; } const d = JSON.parse(JSON.stringify(rptSettings("final"))); const cur = new Set((d.levelHidden || {})[ds.lvl] || []); if (cur.has(ds.key)) cur.delete(ds.key); else cur.add(ds.key); d.levelHidden = { ...(d.levelHidden || {}), [ds.lvl]: [...cur] }; rptSave("final", d); if (S.ui.rm) S.ui.rm.draft = null; render(); break; }
+                              case "cc-add": { dashCCSave(ds.kind, (c) => c.cards.push({ id: uid("cc"), title: "", secs: [], view: "report", shape: "" })); render(); break; }
       case "cc-del": { dashCCSave(ds.kind, (c) => { c.cards = c.cards.filter((x) => x.id !== ds.id); }); render(); break; }
       case "cc-sec": { dashCCSave(ds.kind, (c) => { const k = c.cards.find((x) => x.id === ds.id); if (!k) return; k.secs = k.secs || []; k.flds = k.flds || []; const i = k.secs.indexOf(ds.sec); const has = k.flds.some((f) => String(f).startsWith(ds.sec + ".")); if (i === -1) k.secs.push(ds.sec); else if (has) k.flds = k.flds.filter((f) => !String(f).startsWith(ds.sec + ".")); else k.secs.splice(i, 1); }); render(); break; }
       case "cc-fld": { dashCCSave(ds.kind, (c) => { const k = c.cards.find((x) => x.id === ds.id); if (!k) return; k.flds = k.flds || []; const i = k.flds.indexOf(ds.fld); if (i === -1) k.flds.push(ds.fld); else k.flds.splice(i, 1); const sc = String(ds.fld).split(".")[0]; k.secs = k.secs || []; if (i === -1 && !k.secs.includes(sc)) k.secs.push(sc); }); render(); break; }
@@ -26110,12 +25788,7 @@ function attachClickListener() {
       }
       case "dsh-all": { S.ui.dshAll = !S.ui.dshAll; render(); break; }
       case "dsh-open": { S.ui.dshOpen = S.ui.dshOpen === ds.id ? "" : ds.id; render(); break; }
-      case "anim-pick": {
-        if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام."); break; }
-        const cfg = JSON.parse(JSON.stringify(dashConfig() || {})); if (ds.id === "none") delete cfg._anim; else cfg._anim = ds.id;
-        S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); dashAnimPulse(); break;
-      }
-      case "dsh-pick": {
+            case "dsh-pick": {
         if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; }
         const cfg = JSON.parse(JSON.stringify(dashConfig() || {})); cfg._dashShapes = cfg._dashShapes || {};
         if (/^dflt_/.test(ds.shape || "")) ds.shape = "";
@@ -26148,34 +25821,21 @@ function attachClickListener() {
         const cfg = JSON.parse(JSON.stringify(dashConfig())); const k = cfg[ds.kind]; if (!k || !Array.isArray(k.merges)) break;
         k.merges = k.merges.filter((m) => m.id !== ds.id); S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break;
       }
-      case "dash-secshape": {
-        if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام."); break; }
-        if (!DASH_KINDS.some((k) => k.id === ds.kind) || !SEC_SHAPE_OPTS[ds.sid]) break;
-        const cfg = JSON.parse(JSON.stringify(dashConfig()));
-        const k0 = cfg[ds.kind] || {}; const ss = { ...(k0.secShape || {}) };
-        if (ds.v === "auto") delete ss[ds.sid]; else ss[ds.sid] = ds.v;
-        cfg[ds.kind] = { ...k0, secShape: ss };
-        S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break;
-      }
-      case "dz-tab": {
+            case "dz-tab": {
         S.ui.dzTab = ds.tab; render(); break;
         document.querySelectorAll("[data-dz]").forEach((el) => { el.style.display = el.getAttribute("data-dz") === ds.tab ? "" : "none"; });
         document.querySelectorAll("[data-dz-btn]").forEach((b) => { b.classList.toggle("on", b.getAttribute("data-dz-btn") === ds.tab); });
         break;
       }
-      case "rpx-all": { const a = S.ui.rpxAll || {}; if (!a.chart && !a.table) { alert("اختاري رسمًا أو جدولًا أولًا."); break; } rpxApplyAll(a.chart, a.table); render(); break; }
-      case "lib-toggle": { libToggle(ds.key); render(); break; }
+            case "lib-toggle": { libToggle(ds.key); render(); break; }
       case "lib-bulk": { libSetMany(String(ds.keys || "").split(",").filter(Boolean), !!ds.hide); render(); break; }
       case "lib-sec": { S.ui.libSec = ds.sec; render(); break; }
-      case "lib-open": { S.view = "shapes-library"; S.ui.dzTab = "lib"; render(); break; }
-      case "rpx-card": { S.ui.rpxCard = !S.ui.rpxCard; break; }
-      case "rpx-gal": { const k = ds.sec + "|" + ds.kind; S.ui.rpxGal = S.ui.rpxGal === k ? "" : k; break; }
+                  case "rpx-gal": { const k = ds.sec + "|" + ds.kind; S.ui.rpxGal = S.ui.rpxGal === k ? "" : k; break; }
       case "rpx-preset-save": { const inp = document.getElementById("rpxPresetName"); rpxPresetSave(ds.n || (inp && inp.value)); break; }
       case "rpx-preset-apply": { rpxPresetApply(ds.n); break; }
       case "rpx-preset-del": { if (confirm("حذف نسخة التنسيق «" + ds.n + "»؟ اختيارات الأقسام الحالية ما تتغيّر.")) rpxPresetDel(ds.n); break; }
       case "rpx-pick": { rpxSave(ds.sec, ds.kind, ds.id); break; }
-      case "rx-excl": { if (!S.isAdmin) break; const d = JSON.parse(JSON.stringify(rptSettings("final"))); const ex = { units: [...((d.excl || {}).units || [])], depts: [...((d.excl || {}).depts || [])] }; const l = ex[ds.kind]; if (!l) break; const k = l.indexOf(ds.id); if (k >= 0) l.splice(k, 1); else l.push(ds.id); d.excl = ex; rptSave("final", d); { const st = S.ui.rm; if (st && st.sel === "final") st.draft = null; } render(); break; }
-      case "sd-act": { S.ui.sd = S.ui.sd || {}; const o = S.ui.sd[ds.key] = S.ui.sd[ds.key] || {}; if (ds.v === "") delete o[ds.k]; else o[ds.k] = ds.v; render(); break; }
+            case "sd-act": { S.ui.sd = S.ui.sd || {}; const o = S.ui.sd[ds.key] = S.ui.sd[ds.key] || {}; if (ds.v === "") delete o[ds.k]; else o[ds.k] = ds.v; render(); break; }
       case "dash-sdpick": {
         if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام."); break; }
         if (!DASH_KINDS.some((k) => k.id === ds.kind) || (SD_CATALOG[ds.sid] || []).indexOf(ds.v) === -1) break;
@@ -26184,14 +25844,7 @@ function attachClickListener() {
         if (nx.length) ss[ds.sid] = nx; else delete ss[ds.sid];
         cfg[ds.kind] = { ...k0, sdShapes: ss }; S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break;
       }
-      case "dash-sdmode": {
-        if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام."); break; }
-        if (!DASH_KINDS.some((k) => k.id === ds.kind) || SD_SEC_IDS.indexOf(ds.sid) === -1) break;
-        const cfg = JSON.parse(JSON.stringify(dashConfig())); const k0 = cfg[ds.kind] || {}; const mm = { ...(k0.sdMode || {}) };
-        if (ds.v === "stack") mm[ds.sid] = "stack"; else delete mm[ds.sid];
-        cfg[ds.kind] = { ...k0, sdMode: mm }; S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg); render(); break;
-      }
-      case "dash-goalviews": {
+            case "dash-goalviews": {
         if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام."); break; }
         if (!DASH_KINDS.some((k) => k.id === ds.kind)) break;
         const cfg = JSON.parse(JSON.stringify(dashConfig()));
@@ -26427,8 +26080,7 @@ function attachClickListener() {
     case "plh-lock": { if (!S.isAdmin) return true; const k = ds.k === "lockB" ? "lockB" : "lockH"; plhSet(ds.id, (c) => { c[k] = !c[k]; }); render(); return true; }
     case "plh-open": { S.ui.plhOpen = S.ui.plhOpen === ds.id ? "" : ds.id; render(); return true; }
     case "plh-img-clear": { if (!S.isAdmin) return true; const key = ds.key; if (!PLH_IMG_KEYS.includes(key)) return true; plhSet(ds.id, (c) => { delete c[key]; }); render(); return true; }
-    case "pg-assoc-lh": { const t = ds.id; saveSiteTheme((th) => { const cur = Array.isArray(th && th.assocLhPeriods) ? th.assocLhPeriods.slice() : []; const k = cur.indexOf(t); if (k >= 0) cur.splice(k, 1); else cur.push(t); return { assocLhPeriods: cur }; }); render(); return true; }
-    case "pg-auto-margins": { if (S.ui.pgAutoBusy) break; S.ui.pgAutoBusy = true; render(); pgAutoMargins().finally(() => { S.ui.pgAutoBusy = false; pgAutoApply(); render(); }); break; }
+        case "pg-auto-margins": { if (S.ui.pgAutoBusy) break; S.ui.pgAutoBusy = true; render(); pgAutoMargins().finally(() => { S.ui.pgAutoBusy = false; pgAutoApply(); render(); }); break; }
       case "pg-unit-margins-reset": {
         if (!S.isAdmin) break;
         saveSiteTheme((th) => { const all = { ...((th || {}).unitLetterheads || {}) }; Object.keys(all).forEach((k) => { if (all[k] && all[k].margin) { const c = { ...all[k] }; ["margin", "mt", "mb", "mr", "ml"].forEach((x) => delete c[x]); all[k] = c; } }); return { unitLetterheads: all }; });
@@ -26471,16 +26123,7 @@ function attachClickListener() {
         render();
         break;
       }
-      case "dash-order-reset": {
-        if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; }
-        const kind = ds.kind;
-        const cfg = JSON.parse(JSON.stringify(dashConfig()));
-        if (cfg[kind]) delete cfg[kind].order;
-        S.dashboardConfig = cfg; dataStore.saveDashboardConfig(cfg);
-        render();
-        break;
-      }
-      case "dash-reset": {
+            case "dash-reset": {
         if (!S.isAdmin) { alert("هذا الضبط يعمل فقط من حساب مديرة النظام. سجّلي الدخول بحساب مديرة النظام ثم أعيدي المحاولة."); break; }
         S.dashboardConfig = {};
         dataStore.saveDashboardConfig({});
@@ -26536,15 +26179,7 @@ function attachClickListener() {
         render();
         break;
       }
-      case "restore-site-settings-defaults": {
-        S.siteSettings = { ...(S.siteSettings || dataStore.getSiteSettings()), ...DEFAULT_SITE_COLORS };
-        applySiteColors(S.siteSettings);
-        dataStore.saveSiteSettings(S.siteSettings);
-        S.ui.siteSettingsSaved = true;
-        render();
-        break;
-      }
-      case "restore-theme-defaults": {
+            case "restore-theme-defaults": {
         // نرجّع الألوان فقط — ونحفظ إعدادات غير الألوان المخزّنة بنفس المكان (الفترات، أنواع المستويات،
         // أيقونات الجهات وروابطها، بوابة الدخول، شكل التقرير النهائي)
         const th0 = ((S.siteSettings || dataStore.getSiteSettings()).theme) || {};
@@ -26660,8 +26295,7 @@ function attachClickListener() {
       case "rc-open": S.view = "reports-content"; render(); break;
       case "rc-pkg": S.ui.rcPkg = ds.k || ""; render(); break;
       case "rc-go-final": S.ui.upStep = 3; S.view = "executive-final-report"; render(); break;
-      case "up-merge-view": S.ui.upMv = S.ui.upMv === ds.key ? "" : ds.key; render(); break;
-      case "up-rv-toggle": S.ui.upRv = !S.ui.upRv; render(); break;
+            case "up-rv-toggle": S.ui.upRv = !S.ui.upRv; render(); break;
       case "up-rv-tab": S.ui.upRvTab = ds.v; render(); break;
       case "up-det-toggle": S.ui.upDet = !S.ui.upDet; render(); break;
       case "up-pick-toggle": upTogglePick(ds.key); render(); break;
@@ -26685,16 +26319,7 @@ function attachClickListener() {
         S.ui.rolePermForm = { pages: [...p.pages], actions: [], buttons: [...(p.buttons.length ? p.buttons : p.actions.filter((a) => BUTTON_CATALOG.some((b) => b.id === a)))] };
         S.ui.rolePermEditId = r.id; S.ui.rolePermOpen = false; S.ui.personPermEditId = null; S.ui.rolesBulk = null; render(); break;
       }
-      case "type-role-open": S.ui.typeRoleOpen = S.ui.typeRoleOpen === ds.k ? "" : ds.k; render(); break;
-      case "type-role-reset": {
-        if (ds.k === "level") { saveOrgLevels(currentOrgLevels().map((l) => (l.id === ds.id ? { ...l, roleId: "" } : l))); }
-        else if (ds.k === "dept") { S.departments = S.departments.map((d) => (d.id === ds.id ? { ...d, baseRoleId: "" } : d)); dataStore.saveDepartments(S.departments); }
-        else if (ds.k === "office") { S.offices = (S.offices || []).map((o) => (o.id === ds.id ? { ...o, baseRoleId: "" } : o)); dataStore.saveOffices(S.offices); }
-        else { S.units = S.units.map((u) => (u.id === ds.id ? { ...u, baseRoleId: "" } : u)); dataStore.saveUnits(S.units); }
-        addPermLog("role", ds.id, "", "رجوع لدور الكل");
-        render(); break;
-      }
-      case "role-perm-open-toggle": S.ui.rolePermOpen = !S.ui.rolePermOpen; render(); break;
+                  case "role-perm-open-toggle": S.ui.rolePermOpen = !S.ui.rolePermOpen; render(); break;
       case "role-perm-cancel": {
         if (S.ui.permDirty) {
           const f = rolePermFormState();
@@ -26761,12 +26386,10 @@ function attachClickListener() {
       case "gb-sel-reset-gt": gbState().gtype = ""; render(); break;
       case "ind-open": S.ui.indOpen = S.ui.indOpen === ds.k ? "" : ds.k; render(); break;
       case "ind-sel": S.ui.indSel = ds.v; render(); break;
-      case "ind-stat": S.ui.indStat = ds.v; render(); break;
-      case "dash-period": S.ui.dashPeriod = ds.v; render(); break;
+            case "dash-period": S.ui.dashPeriod = ds.v; render(); break;
       case "dash-year": S.ui.dashYear = ds.v; render(); break;
       case "dash-pie-scope": S.ui.dashPieScope = ds.v; render(); break;
-      case "gb-set": gbState()[ds.k] = ds.v; render(); break;
-      case "ind-pt-toggle": { const o = S.ui.indTgOpen || (S.ui.indTgOpen = {}); o[ds.v] = !o[ds.v]; render(); break; }
+            case "ind-pt-toggle": { const o = S.ui.indTgOpen || (S.ui.indTgOpen = {}); o[ds.v] = !o[ds.v]; render(); break; }
       case "ind-pt-del": { if (!S.isAdmin) break; const a_ = ds.v.split("|"); indPtSet(a_[0], a_[1], a_[2], a_[3] || "", ""); break; }
       case "ind-pt-add": { if (!S.isAdmin) break; const [d_, u_] = ds.v.split("|"), n_ = (S.ui.indTgNew || {})[ds.v] || {}; if (!n_.y || n_.v === "" || n_.v == null || isNaN(Number(n_.v))) break; indPtSet(d_, u_, String(n_.y), n_.t || "", Number(n_.v)); S.ui.indTgNew[ds.v] = { y: n_.y, t: "", v: "" }; break; }
       case "og-pt-toggle": { const o = S.ui.ogTgOpen || (S.ui.ogTgOpen = {}); o[ds.v] = !o[ds.v]; render(); break; }
@@ -27008,8 +26631,7 @@ function attachClickListener() {
       case "adm-del-do": { const st = S.ui.adtT || {}; if (!S.isAdmin || !st.unit || !st.rep) break; const prev = S.__adminAllowWrite; S.__adminAllowWrite = true; try { S.reports[st.unit] = dataStore.deleteOneReport(st.unit, st.rep); } finally { S.__adminAllowWrite = prev; } S.ui.adtT = { unit: st.unit, msg: "انحذف التقرير ✓" }; render(); break; }
       case "cancel-delete-report": S.ui.confirmDeleteReportId = null; render(); break;
       case "toggle-report-notes": S.ui.showReportNotesId = S.ui.showReportNotesId === ds.id ? null : ds.id; render(); break;
-      case "mv-open": if (S.isAdmin) { S.ui.mvRep = { unitId: ds.unitId, reportId: ds.reportId, to: "" }; render(); window.scrollTo(0, 0); } break;
-      case "mv-cancel": S.ui.mvRep = null; render(); break;
+            case "mv-cancel": S.ui.mvRep = null; render(); break;
       case "mvt-ask": if (S.isAdmin && S.ui.mvT) { S.ui.mvT.ask = true; render(); } break;
       case "mvt-cancel": if (S.ui.mvT) S.ui.mvT.ask = false; render(); break;
       case "mvt-do": { const st = S.ui.mvT; if (!S.isAdmin || !st || !st.from || !st.rep || !st.to) break; const tu = (S.units || []).find((u) => u.id === st.to); if (moveReportToUnit(st.from, st.rep, st.to)) S.ui.mvT = { msg: "✓ انتقل التقرير إلى «" + (tu ? tu.name : "") + "»" }; render(); break; }
@@ -27120,19 +26742,7 @@ function attachClickListener() {
         render(); window.scrollTo(0, 0);
         break;
       }
-      case "ops-perm-toggle": {
-        const role = rolesList().find((x) => x.id === ds.roleId); if (!role) break;
-        const p = rolePermsOf(role); const key = ds.kind === "page" ? "pages" : "buttons";
-        const has = p[key].includes(ds.id);
-        if (has && !confirm("إطفاء هذا لدور «" + role.name + "» يخفيه عن كل من لها هذا الدور. تأكيد؟")) break;
-        const next = { pages: [...p.pages], actions: [...p.actions], buttons: [...p.buttons] };
-        next[key] = has ? next[key].filter((x) => x !== ds.id) : [...next[key], ds.id];
-        S.roles = rolesList().map((x) => x.id === role.id ? { ...x, permissions: next } : x); dataStore.saveRoles(S.roles);
-        addPermLog("role", role.id, role.name, (has ? "إطفاء " : "تشغيل ") + (ds.kind === "page" ? "صفحة " : "زر ") + ds.id);
-        render();
-        break;
-      }
-      case "open-report": {
+            case "open-report": {
         if (!isUnitInUserScope(ds.unitId)) break;
         S.currentUnitId = ds.unitId; S.currentReportId = ds.reportId; S.view = adminReportsReadOnly() ? "full-report" : "unit-report"; S.openPhaseId = null; S.activeSectionId = null;
         S.cameFromAllReports = adminReportsReadOnly();
@@ -27344,15 +26954,7 @@ function attachClickListener() {
       /* ---------- departments management ---------- */
       /* ---------- نقطة الإضافة الموحدة (إدارة عليا/مديرة نظام/مكتب/قسم/وحدة/مركز) ---------- */
       case "role-show-all": S.ui.roleShowAll = { ...(S.ui.roleShowAll || {}), [ds.id]: !(S.ui.roleShowAll || {})[ds.id] }; render(); break;
-      case "type-role-toggle": {
-        const k = ds.k, cur = typeRoleIdsOf(k), i = cur.indexOf(ds.role);
-        if (i === -1) cur.push(ds.role); else cur.splice(i, 1);
-        saveSiteTheme((th) => ({ typeRoles: { ...(th.typeRoles || {}), [k]: cur.join(",") } }));
-        const t = TYPE_ROLE_KINDS.find((x) => x.k === k);
-        addPermLog("role", "type:" + k, t ? t.label : k, "أدوار الكل: " + (cur.map((id) => (rolesList().find((r) => r.id === id) || {}).name).filter(Boolean).join("، ") || "بدون"));
-        render(); break;
-      }
-      case "struct-set-base-role": {
+            case "struct-set-base-role": {
         // اختيار متعدد: الضغط على دور يضيفه/يزيله من القائمة، و«بلا دور» تفرّغها.
         const holder0 = ds.kind === "department" ? (S.departments || []).find((d) => d.id === ds.id) : ds.kind === "office" ? (S.offices || []).find((o) => o.id === ds.id) : (S.units || []).find((u) => u.id === ds.id);
         let rid = "";
@@ -27450,26 +27052,8 @@ function attachClickListener() {
       }
 
       // فتح/قفل القائمة المنسدلة لصلاحيات الصفحات/الإجراءات — حالة عرض بحتة.
-      case "toggle-perm-dropdown": {
-        S.ui.permDropdownOpen = S.ui.permDropdownOpen || {};
-        S.ui.permDropdownOpen[ds.key] = !S.ui.permDropdownOpen[ds.key];
-        render();
-        break;
-      }
-      // "تحديد الكل" / "إلغاء الكل" داخل أي قائمة منسدلة صلاحيات (صفحات أو إجراءات)
-      case "select-all-perm": {
-        const arr = permDropdownTargetArray(ds.key);
-        const isPage = ds.key.indexOf("page") !== -1;
-        const allIds = ds.key.indexOf("button") !== -1 ? BUTTON_CATALOG.map((b) => b.id) : isPage ? SIDEBAR_PAGES.filter((p) => p.group !== "unit-home" && p.id !== "shapes-library" && MERGED_DASHBOARD_IDS.indexOf(p.id) === -1).map((p) => p.id) : ACTION_CATALOG.map((a) => a.id);
-        if (ds.mode === "all") {
-          allIds.forEach((id) => { if (arr.indexOf(id) < 0) arr.push(id); });
-        } else {
-          arr.length = 0;
-        }
-        permAutoSave(); render();
-        break;
-      }
-      /* ---------- indicators management ---------- */
+            // "تحديد الكل" / "إلغاء الكل" داخل أي قائمة منسدلة صلاحيات (صفحات أو إجراءات)
+            /* ---------- indicators management ---------- */
       case "goal-imp-open": S.ui.goalImp = { text: "", preview: null }; render(); break;
       case "goal-imp-close": S.ui.goalImp = null; render(); break;
       case "og-add-toggle": S.ui.ogAddOpen = !S.ui.ogAddOpen; render(); break;
@@ -27495,8 +27079,7 @@ function attachClickListener() {
         render(); break;
       }
       case "shind-unit": { const f = S.ui.shInd; f.units = f.units.includes(ds.id) ? f.units.filter((x) => x !== ds.id) : [...f.units, ds.id]; render(); break; }
-      case "shind-mode": S.ui.shInd.mode = ds.m; render(); break;
-      case "shind-add": { const f = S.ui.shInd; const cur = (S.siteSettings.theme && S.siteSettings.theme.sharedInds) || []; saveSiteTheme({ sharedInds: [...cur, { id: uid("shind"), indName: f.indName, units: f.units.slice(), mode: f.mode, target: f.target }] }); S.ui.shInd = null; render(); break; }
+            case "shind-add": { const f = S.ui.shInd; const cur = (S.siteSettings.theme && S.siteSettings.theme.sharedInds) || []; saveSiteTheme({ sharedInds: [...cur, { id: uid("shind"), indName: f.indName, units: f.units.slice(), mode: f.mode, target: f.target }] }); S.ui.shInd = null; render(); break; }
       case "shind-del": { const cur = (S.siteSettings.theme && S.siteSettings.theme.sharedInds) || []; saveSiteTheme({ sharedInds: cur.filter((x) => x.id !== ds.id) }); render(); break; }
       case "route-decide": {
         const ta = document.getElementById("rn-" + ds.id), note = ta ? ta.value.trim() : "";
@@ -27520,8 +27103,7 @@ function attachClickListener() {
       case "cb-edit": { const x = cuAll()[ds.id]; if (x) S.ui.cb = { sid: x.sid, type: x.type, fields: (x.fields || []).slice(), group: x.group || "cat", name: x.name || "", editId: ds.id }; S.ui.cbMsg = ""; render(); break; }
       case "cb-del": { if (!S.isAdmin) break; if (!confirm("حذف هذا الشكل من القوائم؟ الأقسام اللي مختارته ترجع لشكلها السابق.")) break; const m = { ...cuAll() }; delete m[ds.id]; cuSaveAll(m); if ((S.ui.cb || {}).editId === ds.id) S.ui.cb.editId = ""; render(); break; }
       case "lnk-scan": { if (!S.isAdmin) break; lnkScanAndLink(); S.ui.acc = S.ui.acc || {}; S.ui.acc["gen-data"] = true; render(); break; }
-      case "lnk-all": { const st = S.ui.lnk || {}; (st.rows || []).forEach((r) => { if (r.sug) (st.sel = st.sel || {})[r.k] = true; }); render(); break; }
-      case "lnk-close": S.ui.lnk = null; render(); break;
+            case "lnk-close": S.ui.lnk = null; render(); break;
       case "lnk-apply": { if (!S.isAdmin) break; lnkApply(); render(); break; }
       case "tpl-swatch": { if (!S.isAdmin) break; rmSetField(ds.key, ds.v); render(); break; }
       case "tpl-shade": { if (!S.isAdmin) break; const v = /^#[0-9a-fA-F]{6}$/.test(ds.v) ? ds.v : "#6b2337"; rmSetField(ds.key, ds.dir === "1" ? mixHex(v, "#ffffff", 0.15) : mixHex(v, "#000000", 0.15)); render(); break; }
@@ -27529,8 +27111,7 @@ function attachClickListener() {
       case "inddef-open": { const o = S.ui.indDefOpen || (S.ui.indDefOpen = {}); o[ds.id] = !o[ds.id]; render(); break; }
       case "ind-tg-only": { const o = S.ui.indTgOnly || (S.ui.indTgOnly = {}); o[ds.id] = !o[ds.id]; render(); break; }
       case "scope-set-all": { if (!S.isAdmin) break; const all = ds.on === "1" ? (S.units || []).filter((u) => u.status !== "inactive" && u.role !== "admin" && u.role !== "executive").map((u) => u.id) : []; scopeSet(ds.kind, ds.id, all); render(); break; }
-      case "scope-toggle": { const k = ds.kind + ":" + ds.id; S.ui.scopeOpen = S.ui.scopeOpen === k ? null : k; render(); break; }
-      case "ind-add-toggle": saveSiteTheme({ indAddFromReport: !indAddFromReportOn() }); render(); break;
+            case "ind-add-toggle": saveSiteTheme({ indAddFromReport: !indAddFromReportOn() }); render(); break;
       case "ind-form-toggle": S.ui.indFormOpen = !S.ui.indFormOpen; render(); break;
       case "ind-imp-clear": S.ui.indImp = { text: "", preview: null }; render(); break;
       case "ind-imp-open": S.ui.indImp = { text: "", preview: null }; render(); break;
@@ -27922,8 +27503,7 @@ function handleReportEditorAction(action, ds) {
       return true;
     }
     case "xl-open": case "xl-close": case "xl-link": case "xl-paste": case "xl-apply": return impAction(action, ds);
-    case "ach-set": { const c = achCfg(); S.ui.achCfg = { d: c.d, s: c.s, by: c.by }; S.ui.achCfg[ds.k] = ds.v; try { localStorage.setItem(achKey(), JSON.stringify(S.ui.achCfg)); } catch (e) { /* بدون تخزين */ } saveEntityPrefs(achKey(), { ach: { ...S.ui.achCfg } }); render(); return true; }
-    case "pc-det-tg": case "pc-det-rowadd": case "pc-det-rowdel": case "pc-det-colopen": case "pc-det-coladd": case "pc-det-coldel": case "pc-det-rescoladd": case "pc-det-rescoldel": case "pc-det-colhide": case "pc-det-sumadd": return pcDetAction(action, ds);
+        case "pc-det-tg": case "pc-det-rowadd": case "pc-det-rowdel": case "pc-det-colopen": case "pc-det-coladd": case "pc-det-coldel": case "pc-det-rescoladd": case "pc-det-rescoldel": case "pc-det-colhide": case "pc-det-sumadd": return pcDetAction(action, ds);
     case "cu-open": S.ui.cuOpen = S.ui.cuOpen === ds.k ? "" : ds.k; render(); return true;
     case "cu-view": S.ui.cuView = ds.v; S.ui.cuOpen = ""; render(); return true;
     case "pbar-mode": S.ui.pbarMode = ds.v; render(); return true;
@@ -27932,12 +27512,7 @@ function handleReportEditorAction(action, ds) {
     case "up-grp-tg": { const m_ = (S.ui.upGrpOpen = S.ui.upGrpOpen || {}); m_[ds.k] = !m_[ds.k]; render(); return true; }
     case "up-ret-do": { const k_ = ds.unit + "|" + ds.rep, sid_ = ((document.getElementById("upr-sec-" + k_) || {}).value || ""), nt_ = ((document.getElementById("upr-note-" + k_) || {}).value || "").trim(); const er_ = upReturnReport(ds.unit, ds.rep, sid_, nt_); if (er_) { const e_ = document.getElementById("upr-err-" + k_); if (e_) e_.textContent = er_; return true; } S.ui.upRetOpen = null; if (typeof toast === "function") toast("رجع التقرير للوحدة مع ملاحظتك"); render(); return true; }
     case "toggle-unit-curation": toggleUnitCuration(ds.unit, ds.key); render(); return true;
-    case "og-prog-toggle": {
-      const g_ = findById(getItemList("goals"), ds.gid), og_ = g_ && (g_.operationalGoals || []).find((x) => x.id === ds.ogid); if (!og_) return true;
-      const a_ = Array.isArray(og_.programIds) ? og_.programIds.slice() : [], i_ = a_.indexOf(ds.v); if (i_ >= 0) a_.splice(i_, 1); else a_.push(ds.v);
-      og_.programIds = a_; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); render(); return true;
-    }
-    case "cmp-fill": {
+        case "cmp-fill": {
       const it = findById(getItemList("comparisons"), ds.id); if (!it) return true;
       const entry = getCurrentReportEntry(), unit = (S.units || []).find((u) => u.id === S.currentUnitId) || (entry ? (S.units || []).find((u) => u.id === entry.unitId) : null);
       let sm = null; try { sm = cmpSummary2(cmpSeriesOf(unit, entry, it), it); } catch (e) {}
@@ -28005,8 +27580,7 @@ function handleReportEditorAction(action, ds) {
     case "pcch": S.ui.pcchOpen = (ds.sc || "") + (ds.g || ""); pcChToggle(ds); return true;
     case "dst-open": case "dst-close": case "dst-mode": return dstAction(action, ds);
     case "pcadm-unit": case "pcadm-hide": case "pcadm-add": return pcAdmAction(action, ds);
-    case "pc-names": { const key = ds.id + "|" + ds.cid; const m = (S.ui.pcNamesTg = S.ui.pcNamesTg || {}); const it0 = findById(getItemList("programs"), ds.id), c0 = it0 && (it0.counts || []).find((q) => q.id === ds.cid); const def = !!(c0 && ((c0.names || []).length || pcDefCols(c0.unit).length)); m[key] = !(Object.prototype.hasOwnProperty.call(m, key) ? m[key] : def); render(); return true; }
-    case "pc-name-add": case "pc-name-toggle": case "pc-name-del": {
+        case "pc-name-add": case "pc-name-toggle": {
       const it = findById(getItemList("programs"), ds.id); if (!it) return true;
       const c = (it.counts || []).find((x) => x.id === ds.cid); if (!c) return true;
       c.names = Array.isArray(c.names) ? c.names : [];
@@ -28016,7 +27590,7 @@ function handleReportEditorAction(action, ds) {
       if (typeof autoSaveSchedule === "function") autoSaveSchedule();
       render(); return true;
     }
-    case "pc-mode": case "pc-col-open": case "pc-col-add": case "pc-col-del": {
+    case "pc-mode": case "pc-col-open": case "pc-col-add": {
       const it = findById(getItemList("programs"), ds.id); if (!it) return true;
       const c = (it.counts || []).find((x) => x.id === ds.cid); if (!c) return true;
       if (action === "pc-mode") { c.nmMode = ds.v === "num" ? "num" : "yn"; if (c.nmMode === "yn") (c.names || []).forEach((n) => { if (n.t === "" || n.t == null) n.t = 1; }); pcNamesSync(c, it); }
@@ -28041,22 +27615,7 @@ function handleReportEditorAction(action, ds) {
       if (typeof autoSaveSchedule === "function") autoSaveSchedule();
       render(); return true;
     }
-    case "pc-ben": {
-      const it = findById(getItemList("programs"), ds.id); if (!it) return true;
-      const c = (it.counts || []).find((x) => x.id === ds.cid); if (!c) return true;
-      c.ben = !progBenOn(c); progSync(it);
-      if (typeof autoSaveSchedule === "function") autoSaveSchedule();
-      render(); return true;
-    }
-    case "pc-ind-pick": {
-      const it = findById(getItemList("programs"), ds.id); if (!it) return true;
-      const c = (it.counts || []).find((x) => x.id === ds.cid); if (!c) return true;
-      c.ind = ds.name || "";
-      if (!String(it.targetGroup || "").trim() && String(c.group || "").trim()) it.targetGroup = c.group;
-      if (typeof autoSaveSchedule === "function") autoSaveSchedule();
-      render(); return true;
-    }
-    case "pc-toggle": case "pc-add-custom": {
+            case "pc-toggle": case "pc-add-custom": {
       const it = findById(getItemList("programs"), ds.id); if (!it) return true;
       it.counts = Array.isArray(it.counts) ? it.counts : [];
       let unit = ds.unit;
@@ -28370,14 +27929,8 @@ function handleReportEditorAction(action, ds) {
       if (og) { og.evidenceType = ""; og.evidenceAnswer = ""; og.evidenceRepoId = ""; autoSaveSchedule(); }
       render(); return true;
     }
-    case "evr-goal-clear": {
-      const g = findById(getItemList("goals"), ds.gid), og = g && (g.operationalGoals || []).find((x) => x.id === ds.ogid);
-      if (og) { og.evidenceLinks = (og.evidenceLinks || []).filter((l) => !(l.kind === "repo" && l.refId === og.evidenceRepoId)); og.evidenceRepoId = ""; og.evidenceAnswer = ""; autoSaveSchedule(); }
-      render(); return true;
-    }
-    case "og-toggle": { const c_ = S.ui.ogCol || (S.ui.ogCol = {}); c_[ds.id] = !c_[ds.id]; render(); return true; }
-    case "og-evt-set": { const m_ = S.ui.ogEvT || (S.ui.ogEvT = {}); m_[ds.ogid] = m_[ds.ogid] === ds.v ? "" : ds.v; render(); return true; }
-    case "og-evd-tg": { S.ui.ogOpenLn = S.ui.ogOpenLn || {}; S.ui.ogOpenLn[ds.lid] = !S.ui.ogOpenLn[ds.lid]; render(); return true; }
+        case "og-toggle": { const c_ = S.ui.ogCol || (S.ui.ogCol = {}); c_[ds.id] = !c_[ds.id]; render(); return true; }
+        case "og-evd-tg": { S.ui.ogOpenLn = S.ui.ogOpenLn || {}; S.ui.ogOpenLn[ds.lid] = !S.ui.ogOpenLn[ds.lid]; render(); return true; }
     case "og-follow-open": {
       autoSaveFlush(); try { trySaveSectionWithStatus("draft"); } catch (e) { /* تجاهل */ }
       S.currentReportId = ds.rid; S.view = "unit-report"; S.openPhaseId = null; S.activeSectionId = null; render(); window.scrollTo(0, 0); return true;
