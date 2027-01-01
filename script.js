@@ -19613,6 +19613,10 @@ function sectionEditorHtml(unit, report) {
 
   const fieldsHtml = renderSectionFields(section, d, unit, report) + (section.id === "review" ? "" : shapeBlocksEditorHtml(S.sectionDraft || d, section.id)) + (S.ui.shpOpen ? shapePickerHtml() : "") + (S.ui.moreProg ? `<div class="no-print" style="position:fixed;inset:0;background:rgba(40,20,30,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;"><div style="background:#fff;border-radius:18px;padding:22px;width:min(420px,100%);text-align:center;"><div style="font-size:17px;font-weight:800;color:#6b2337;margin-bottom:6px;">هل يوجد عمل أو برنامج آخر؟</div><div class="hint" style="margin-bottom:16px;">إن وُجد، نفتح لك عملًا جديدًا لتعبئته بنفس الخطوات.</div><div style="display:flex;gap:8px;"><button type="button" class="next-btn" style="flex:1;" data-action="mp-more">نعم، أضيف عملًا آخر</button><button type="button" class="pill-btn pill-ghost" style="flex:1;" data-action="mp-no">لا، التالي</button></div></div></div>` : "");
 
+  /* b674: صفحات «أدوات القياس/تحليل النتائج» القديمة الكاملة ما تنفتح في عرض البطاقات — أي طريق يوصلها يرجع للأعمال والبرامج */
+  if (!S.ui.pwModalBack && (section.id === "tools" || section.id === "analysis") && pwcView() === "cards") {
+    setTimeout(() => { try { if (!S.ui.pwModalBack && (S.activeSectionId === "tools" || S.activeSectionId === "analysis")) { clearTimeout(__autoSaveTimer); __autoSaveTimer = null; try { trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft"); } catch (e) {} S.ui.progFocus = null; openSection("programs"); window.scrollTo(0, 0); } } catch (e) {} }, 0);
+  }
   if (S.ui.pwModalBack && (section.id === "tools" || section.id === "analysis" || section.id === "evidence")) return pwcSubModalWrap(section, fieldsHtml);
   return `
   <div class="card card-lg">
