@@ -942,7 +942,7 @@ function pwcAllViewHtml(d, kindArg, bodyOnly) {
   const isLong = (v) => String(v || "").length > 60;
   const has = (v) => v != null && String(Array.isArray(v) ? v.join("") : v).trim() !== "";
   const cell = (l, v, wide) => (has(v) ? `<div class="pwc-avc${wide ? " w" : ""}"><small>${E(l)}</small><div>${val(v)}</div></div>` : "");
-  const toolFields = (t) => tSch.map((f) => { const v = f.type === "computed" && typeof svResponseRate === "function" ? (() => { try { return svResponseRate(t); } catch (e) { return ""; } })() : t[f.id]; return cell(f.label || f.id, v, f.type === "textarea" || isLong(v)); }).join("");
+  const toolFields = (t) => (typeof cell === "function" && String(t.notes || "").trim() && !tSch.some((f) => f.id === "notes") ? "" : "") + tSch.concat(tSch.some((f) => f.id === "notes") ? [] : [{ id: "notes", label: "ملاحظات", type: "textarea" }]).map((f) => { const v = f.type === "computed" && typeof svResponseRate === "function" ? (() => { try { return svResponseRate(t); } catch (e) { return ""; } })() : t[f.id]; return cell(f.label || f.id, v, f.type === "textarea" || isLong(v)); }).join("");
   const grp = (a, re, cls, t) => { const c = PWC_AN_LABELS.filter(([k]) => re.test(k)).map(([k, l]) => cell(l, a[k], true)).join(""); return c ? `<div class="pwc-avg"><div class="pwc-avgh ${cls}">${t}</div>${c}</div>` : ""; };
   const anFields = (a) => { const g1 = grp(a, /^positive/, "ok", "الجانب الإيجابي"), g2 = grp(a, /^improvement/, "imp", "الجانب اللي يحتاج تحسين"); return `${g1 && g2 ? g1 + g2 : (g1 || g2).replace('class="pwc-avg"', 'class="pwc-avg w"')}${PWC_AN_LABELS.filter(([k]) => !/^(positive|improvement)/.test(k)).map(([k, l]) => cell(l, a[k], true)).join("")}`; };
   const card = (title, work, body, editAct, editData, cls) => `<article class="pwc-av${cls ? " " + cls : ""}"><header>${pwcIco(kind === "tools" ? "ruler" : "chart", 16)}<b>${E(title)}</b>${work ? `<span class="pwc-avw">${E(work)}</span>` : ""}<span style="flex:1"></span></header><div class="pwc-avb">${body}</div></article>`;
@@ -1370,7 +1370,7 @@ function pwcGeneralCardHtml(live, demo) {
   </div>`;
 }
 /* b651: مراجعة العمل كامل — قراءة بس: بياناته، ماذا نعدّ، أدوات قياسه، تحليل نتائجه، شواهده */
-const PWC_AN_LABELS = [["positiveResult", "النتيجة الإيجابية"], ["positiveEvidence", "الرقم أو الدليل عليها"], ["positiveInterpretation", "تفسيرها"], ["positiveImpact", "أثرها"], ["improvementResult", "النتيجة التي تحتاج تحسين"], ["improvementGapSize", "حجم الفجوة"], ["improvementWeaknessLocation", "أين ظهر القصور"], ["improvementCauses", "الأسباب المحتملة"], ["improvementAction", "الإجراء المقترح"], ["summary", "الخلاصة التحليلية"]];
+const PWC_AN_LABELS = [["positiveResult", "النتيجة الإيجابية"], ["positiveEvidence", "الرقم أو الدليل عليها"], ["positiveInterpretation", "تفسيرها"], ["positiveImpact", "أثرها"], ["improvementResult", "النتيجة التي تحتاج تحسين"], ["improvementGapSize", "حجم الفجوة"], ["improvementWeaknessLocation", "أين ظهر القصور"], ["improvementCauses", "الأسباب المحتملة"], ["improvementAction", "الإجراء المقترح"], ["summary", "الخلاصة التحليلية"], ["notes", "ملاحظات"]];
 function pwcKV(rows) { const r = rows.filter(([, v]) => v != null && String(v).trim() !== ""); return r.length ? `<div class="pwc-kv">${r.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join("")}</div>` : `<div class="pwc-sm">ما فيه بيانات</div>`; }
 function pwcReviewModalHtml(d) {
   const id = S.ui.pwView; if (!id) return "";
@@ -1446,7 +1446,7 @@ function pwcSubModalWrap(section, fieldsHtml) {
   const back = pwcCardsHtml(pfProgramsList(), false);
   const isMA = section.id === "analysis" && S.ui.pwcMA, fromMA = section.id === "tools" && S.ui.pwcFromMA;
   const err = S.sectionSaveError ? `<div class="error-box" style="margin-top:16px;">${esc(S.sectionSaveError)}</div>` : "";
-  const body = isMA ? pwcMaToolsHtml() + `<section class="pwc-rsec pwc-ansec">${fieldsHtml}</section>` : fieldsHtml;
+  const body = isMA ? pwcMaToolsHtml() + `<div style="height:14px"></div>` + fieldsHtml : fieldsHtml;
   const foot = fromMA ? pillBtn("حفظ والرجوع للقياس والتحليل", { action: "pwc-ma-back" }) : pillBtn("حفظ والرجوع للأعمال", { action: "pwc-back" }) + (isMA ? pillBtn("شاهد ←", { variant: "ghost", action: "pwc-ma-ev" }) : "");
   return `<div class="card card-lg"><div class="prs-title" style="font-size:17px;font-weight:800;margin-bottom:12px">الأعمال والبرامج</div>${back}</div>` +
     pwcModalHtml(isMA ? "القياس والتحليل" : lab, nm, body + err, foot);
@@ -1464,10 +1464,10 @@ function pwcMaToolsHtml() {
   const withRes = tools.filter((t) => t.analysis);
   const sel = withRes.length > 1 ? `<select class="input" id="pwc-ma-tsel" style="max-width:240px">${withRes.map((t) => `<option value="${E(t.id)}">${E(t.name || "أداة")}</option>`).join("")}</select>` : "";
   const fill = withRes.length ? `<div class="pwc-fill">${sel}${pillBtn("تعبئة التحليل من الأداة", { variant: "ghost", action: "pwc-ma-fill", data: { tid: withRes[0].id } })}<span class="pwc-sm">يعبّي الحقول الفاضية بس، وتقدرين تعدّلين بعدها. «الأثر» تكتبينه أنتِ.</span>${S.ui.pwcFillMsg ? `<b class="pwc-sm" style="color:#2E8B67">${E(S.ui.pwcFillMsg)}</b>` : ""}</div>` : "";
-  return `<section class="pwc-rsec"><div class="pwc-rh">${pwcIco("ruler", 17)}<b>أدوات القياس</b><span class="pwc-sm">اختيارية</span><span style="flex:1"></span>${pillBtn("＋ إضافة أداة", { variant: "ghost", action: "pwc-ma-tool-add" })}</div>${rows || `<div class="pwc-sm">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"}.</div>`}${fill}</section>`;
+  return pwcFG("ruler", `أدوات القياس <span class="pwc-sm" style="font-weight:500">اختيارية</span>`, `<div class="pwc-mat">${rows || `<div class="pwc-sm">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"}.</div>`}</div>${fill}`, `<span style="flex:1"></span>${pwcAddDdHtml("maTools", "إضافة أداة", "الأداة", "pwc-ma-tool-add", {}, "pwc-ma-tool-tx", {})}`, "pwc-anc");
 }
 /* b669: ملاحظات لكل بند بدل ملاحظات القسم كامل (مثل الأعمال والبرامج) */
-const ITEM_NOTES_ARRS = ["challenges", "opportunities", "initiatives", "impactStories", "strengths", "recommendations", "mainTasks"];
+const ITEM_NOTES_ARRS = ["challenges", "opportunities", "initiatives", "impactStories", "strengths", "recommendations", "mainTasks", "tools"];
 function itnOldNotesHtml(schema, d, items) {
   if (!String(d.notes || "").trim()) return "";
   const lbl = (it, i) => { const f0 = (schema.fields || [])[0]; const t = f0 ? String(it[f0.id] || "").trim() : ""; return `${schema.itemLabel} ${i + 1}${t ? " — " + t : ""}`; };
@@ -1486,7 +1486,7 @@ function renderSchemaRepeaterHtml(schema, d) {
     const isOpen = (items.length === 1 && schema.arrayKey !== "programs") || item.id === expandedId;
     const head = `<div class="repeat-item-head" style="cursor:pointer;" data-action="toggle-repeat-item" data-arr="${esc(schema.arrayKey)}" data-id="${esc(item.id)}"><span class="repeat-item-title">${esc(schema.itemLabel)} ${i + 1}${isOpen ? "" : ` — ${esc((schema.arrayKey === "programs" && String(item.name || "").trim()) ? String(item.name).trim() : (item[schema.fields.find((f) => f.id)?.id] || ""))}`}</span>${schema.arrayKey === "programs" && String(item.name || "").trim() ? (() => { const n = evdProgCount(item.name); return `<button type="button" class="pill-btn pill-ghost pw-evchip" data-action="pw-ev" data-pid="${esc(item.id)}" style="font-size:12px;padding:3px 10px;min-height:30px">${n ? "الشواهد " + arabicDigits(n) + " ↗" : "＋ إضافة شاهد"}</button>`; })() : ""}${removeBtn(schema.arrayKey, item.id)}</div>`;
     if (!isOpen) return `<div class="repeat-item">${head}</div>`;
-    return `<div class="repeat-item">${head}${schema.arrayKey === "tools" ? toolFieldsOrderedHtml(schema, item, d) : renderSchemaFieldsHtml(schema.fields, schema.arrayKey, item.id, item, d)}${schema.arrayKey === "evidenceItems" ? svEvdProgramHtml(item) : ""}${schema.arrayKey === "programs" ? pwBlockHtml(item) : ""}${ITEM_NOTES_ARRS.includes(schema.arrayKey) && !(schema.fields || []).some((f) => f.id === "notes") ? `<div class="itn">${fieldWrap("ملاحظات (اختياري)", txt(schema.arrayKey, item.id, "notes", item.notes, "ملاحظات على هذا البند", 60))}</div>` : ""}</div>`;
+    return `<div class="repeat-item">${head}${schema.arrayKey === "tools" ? toolFieldsOrderedHtml(schema, item, d) : renderSchemaFieldsHtml(schema.fields, schema.arrayKey, item.id, item, d)}${schema.arrayKey === "evidenceItems" ? svEvdProgramHtml(item) : ""}${schema.arrayKey === "programs" ? pwBlockHtml(item) : ""}${ITEM_NOTES_ARRS.includes(schema.arrayKey) && !(schema.arrayKey === "tools" && pwcToolGrouped()) && !(schema.fields || []).some((f) => f.id === "notes") ? `<div class="itn">${fieldWrap("ملاحظات (اختياري)", txt(schema.arrayKey, item.id, "notes", item.notes, "ملاحظات على هذا البند", 60))}</div>` : ""}</div>`;
   }).join("");
   // hint اختياري أعلى القسم (نفس أسلوب التنبيهات المكتوبة يدويًا بأقسام مثل "الشواهد"
   // و"خطة الفترة القادمة")، وحد أقصى/أدنى اختياري لعدد العناصر (maxItems/minItems).
@@ -1498,6 +1498,7 @@ function renderSchemaRepeaterHtml(schema, d) {
   const addBtn = pillBtn(addLabel, { variant: "ghost", icon: iconPlus(15, ROSE), action: "add-item", data: { arr: schema.arrayKey }, disabled: atMax });
   if (schema.arrayKey === "programs" && pwcView() === "cards") return `${hintHtml}${pwcPanelsHtml(d)}${pwcCardsHtml(items, true)}${minWarningHtml}${String(d.notes || "").trim() ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : ""}${pwcEditModalHtml(schema, d)}${pwcMissModalHtml(d)}${pwcReviewModalHtml(d)}${pwcNextCheckHtml(d)}${pwcAddPickHtml()}${pwcTxHtml()}${pwcAllViewHtml(d)}${xlPanelHtml()}`;
   if (schema.arrayKey === "programs") return `${hintHtml}<div class="bk-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">${pwcToggleHtml()}${addBtn}</div>${xlPanelHtml()}${rows}${minWarningHtml}<div style="margin-top:18px;">${notesFieldHtml(d)}</div>`;
+  if (schema.arrayKey === "tools" && pwcToolGrouped()) return `<div class="pwc-tbar"><span style="flex:1"></span>${atMax ? "" : pwcAddDdHtml("tools", "إضافة أداة", "الأداة", "add-item", { arr: "tools" })}</div>${bkPanelHtml("tools")}${rows || `<div class="pwc-sm" style="padding:6px 2px">ما فيه أداة قياس ${S.ui.pwcGenMode ? "عامة" : "لهذا العمل"} للحين.</div>`}${minWarningHtml}${itnOldNotesHtml(schema, d, items)}`;
   const secNotes = !ITEM_NOTES_ARRS.includes(schema.arrayKey) ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : itnOldNotesHtml(schema, d, items);
   return `${hintHtml}<div style="margin-bottom:14px;">${addBtn}</div>${rows}${minWarningHtml}${secNotes}`;
   return `${hintHtml}${rows}${addBtn}${minWarningHtml}${!ITEM_NOTES_ARRS.includes(schema.arrayKey) ? `<div style="margin-top:18px;">${notesFieldHtml(d)}</div>` : itnOldNotesHtml(schema, d, items)}`;
@@ -15108,6 +15109,7 @@ function progBoardHtml(units, kind) {
         if (t.resultMain) rows.push(ck(`<b>نتيجة القياس:</b> ${esc(t.resultMain)}`));
         if (t.resultTop && !hasQ) rows.push(ck(`<b>أعلى نتيجة:</b> ${esc(t.resultTop)}`));
         if (t.resultLow && !hasQ) rows.push(ck(`<b>أدنى نتيجة:</b> ${esc(t.resultLow)}`));
+        if (String(t.notes || "").trim()) rows.push(ck(`<b>ملاحظات:</b> ${esc(t.notes)}`));
         let sm = ""; try { const o = t.analysis ? svTexts(t) : null; sm = o && o.summary ? String(o.summary).replace(/\s+/g, " ").slice(0, 260) : ""; } catch (e) {}
         if (sm) rows.push(ck(`<b>التحليل:</b> ${esc(sm)}`));
         const rg = toolRingHtml(t, true); if (rg) rows.push(`<div style="grid-column:1/-1">${rg.replace(/<b>نتيجة القياس — [^<]*<\/b>/, `<b>نتيجة قياس: ${esc(t.name || t.toolType || "الأداة")}</b>${String(t.resultQuality || "").trim() ? `<span class="pq-qb${/كافية لاتخاذ|عالية|موثوق/.test(t.resultQuality) && !/غير/.test(t.resultQuality) ? " ok" : /غير كافية|ضعيف/.test(t.resultQuality) ? " bad" : ""}">جودة النتائج: ${esc(t.resultQuality)}</span>` : ""}`)}</div>`);
@@ -20258,6 +20260,17 @@ function evdLinkedCount(id) {
   (((rep && rep.sections && rep.sections.goals && rep.sections.goals.data) || {}).goals || []).forEach((g) => (g.operationalGoals || []).forEach((og) => { if ((og.evidenceLinks || []).some((l) => l.kind === "repo" && l.refId === id)) n++; }));
   return n;
 }
+/* b676: ملاحظة (اختياري) لكل شاهد — تنحفظ داخل التقرير (قسم الشواهد) مو في جدول الشواهد */
+function evnNote(report, id) { try { const l = (((report || {}).sections || {}).evidence || {}).data; const a = (l && l.evidenceNotes) || []; const x = a.find((q) => q && q.id === id); return x ? String(x.notes || "").trim() : ""; } catch (e) { return ""; } }
+function evnFieldHtml(it) {
+  if (S.activeSectionId !== "evidence" || !S.sectionDraft) return "";
+  const d = S.sectionDraft, a = Array.isArray(d.evidenceNotes) ? d.evidenceNotes : (d.evidenceNotes = []);
+  let x = a.find((q) => q && q.id === it.id); const has = !!(x && String(x.notes || "").trim());
+  const open = has || (S.ui.evnOpen || {})[it.id];
+  if (!open) return `<button type="button" class="pill-ghost evn-add" data-action="evn-open" data-id="${esc(it.id)}">＋ ملاحظة</button>`;
+  if (!x) { x = { id: it.id, notes: "" }; a.push(x); }
+  return `<div class="evn">${fieldWrap("ملاحظات (اختياري)", txt("evidenceNotes", it.id, "notes", x.notes, "ملاحظة على هذا الشاهد تطلع معه في التقرير", 50))}</div>`;
+}
 function evdRepoPageHtml() {
   evdLoad();
   const pwcGen = !!(S.ui.pwModalBack && S.ui.pwcGenMode && S.activeSectionId === "evidence"), pwcNames = pwcGen ? new Set(pfProgramsList().map((q) => jrNorm(String(q.name || "").trim())).filter(Boolean)) : null;
@@ -20272,7 +20285,7 @@ function evdRepoPageHtml() {
 
       ${evdOpenHtml(it.id)}${evdCanEdit(it) ? `<button type="button" class="pill-ghost" style="padding:2px 10px;" data-action="evr-edit" data-id="${esc(it.id)}">تعديل</button><button type="button" class="pill-ghost" style="padding:2px 10px;color:${DANGER};" data-action="evr-del" data-id="${esc(it.id)}">حذف</button>` : ""}</div>
       <div class="hint" style="margin:4px 0 0;">${esc(kind)}${sub ? " · " + esc(sub) : ""}${it.description ? " — " + esc(it.description) : ""}${n ? ` · مرتبط بـ ${n} ${n === 1 ? "هدف" : "أهداف"} في هذا التقرير` : ""}</div>
-      ${S.ui.evdShow === it.id && it.kind === "text" ? `<div style="margin-top:6px;white-space:pre-wrap;font-size:12.5px;background:${GRAY_BG};border-radius:8px;padding:8px 10px;">${esc(it.body || "")}</div>` : ""}</div>`;
+      ${S.ui.evdShow === it.id && it.kind === "text" ? `<div style="margin-top:6px;white-space:pre-wrap;font-size:12.5px;background:${GRAY_BG};border-radius:8px;padding:8px 10px;">${esc(it.body || "")}</div>` : ""}${evnFieldHtml(it)}</div>`;
   }).join("");
   return `<div style="margin-bottom:14px;">${pfBar}
     <div class="hint" style="background:${GRAY_BG};border-radius:10px;padding:9px 12px;margin-bottom:10px;">مستودع الشواهد: يُحفظ كل شاهد مرة واحدة ثم يُربط بالهدف أو المؤشر أو العمل، ويمشي معه في التقرير والمسار.</div>
@@ -20322,7 +20335,7 @@ function rptEvRegCore(pairs) {
     const pre = unit ? unit.id + ":" : "", links = (og.evidenceLinks || []).slice(); if (og.evidenceRepoId && !links.some((l) => l.kind === "repo" && l.refId === og.evidenceRepoId)) links.push({ kind: "repo", refId: og.evidenceRepoId });
     links.forEach((ln) => {
       if (ln.kind === "repo") {
-        add("r:" + ln.refId, gk, og, () => { const it = evdFind(ln.refId), ok = it && evdCanSee(it); return { title: !it ? "شاهد محذوف" : ok ? it.name : "شاهد غير متاح للعرض", type: ok ? (it.type || "شاهد") : "شاهد", sub: ok ? (it.description || "") : "", src: ok && it.kind === "link" ? (String(it.url || "").replace(/^https?:\/\//i, "").split("/")[0]) : (ok && it.kind === "text" ? "نص" : "مستودع الشواهد"), url: ok && it.kind === "link" && /^https?:\/\//i.test(it.url || "") ? it.url : "", repoId: ln.refId, thumb: ok ? rptEvidenceThumbUrl({ fileLink: it.url, evidenceType: it.type, imageData: /^data:image/.test(it.file_data || "") ? it.file_data : "" }) : "" }; });
+        add("r:" + ln.refId, gk, og, () => { const it = evdFind(ln.refId), ok = it && evdCanSee(it); return { title: !it ? "شاهد محذوف" : ok ? it.name : "شاهد غير متاح للعرض", type: ok ? (it.type || "شاهد") : "شاهد", sub: ok ? [it.description || "", evnNote(report, ln.refId) ? "ملاحظة: " + evnNote(report, ln.refId) : ""].filter(Boolean).join(" — ") : "", src: ok && it.kind === "link" ? (String(it.url || "").replace(/^https?:\/\//i, "").split("/")[0]) : (ok && it.kind === "text" ? "نص" : "مستودع الشواهد"), url: ok && it.kind === "link" && /^https?:\/\//i.test(it.url || "") ? it.url : "", repoId: ln.refId, thumb: ok ? rptEvidenceThumbUrl({ fileLink: it.url, evidenceType: it.type, imageData: /^data:image/.test(it.file_data || "") ? it.file_data : "" }) : "" }; });
       } else {
         const r = ogResolveLink(report, ln);
         add(pre + ln.kind + ":" + (ln.refId || ln.url || ln.text || r.title), gk, og, () => ({ title: r.title || "دليل", type: r.kindLabel || "دليل", sub: r.sub || "", src: r.url ? String(r.url).replace(/^https?:\/\//i, "").split("/")[0] : (unit ? unit.name : "من الموقع"), url: /^https?:\/\//i.test(r.url || "") ? r.url : "", reportId: r.reportId || "", thumb: "" }));
@@ -20755,7 +20768,31 @@ function fieldWrapH(label, hint, a, b) {
 }
 // b493: ترتيب حقول أداة القياس فقط (بدون تغيير عملها): رابط النسخة بعد الربط، تاريخ التطبيق بعد الفئة،
 // والمستجيبات ونسبة الاستجابة والجودة بعد «إدخال نتائج الأداة». «رابط نتائجها» داخل خيار «رابط جدول».
+/* b675: نافذة أداة القياس بطاقات مواضيع مثل «بيانات العمل» */
+function pwcToolGrouped() { return !!(S.ui && S.ui.pwModalBack && pwcView() === "cards"); }
+function pwcToolGroupedHtml(schema, item, d) {
+  const flds = schema.fields || [];
+  const F = (id) => { const f = flds.find((x) => x && x.id === id); if (!f) return ""; return renderSchemaFieldsHtml([{ ...f, subheadBefore: undefined, rowGroup: undefined, hideLabel: false }], "tools", item.id, item, d); };
+  const G = (n, ...a) => { const h = a.filter(Boolean); return h.length ? `<div class="pwc-tg pwc-tg${Math.min(n, h.length)}">${h.join("")}</div>` : ""; };
+  const gen = !!S.ui.pwcGenMode;
+  const known = ["toolType", "name", "purpose", "relatedProgram", "toolLink", "targetGroup", "applicationDate", "populationSize", "sampleSize", "respondentsCount", "responseRate", "resultQuality", "resultsLink", "notes"];
+  const extra = flds.filter((f) => f && known.indexOf(f.id) === -1).map((f) => F(f.id)).join("");
+  const top = pwcFG("", "", G(2, F("toolType"), F("name")), "", "pwc-fg0");
+  const aim = pwcFG("target", gen ? "الهدف" : "الهدف والربط", F("purpose") + (gen ? "" : F("relatedProgram")) + F("toolLink") + extra);
+  const two = `<div class="pwc-two pwc-two-tl">${pwcFG("fgNums", "العينة والاستجابة", G(3, F("populationSize"), F("sampleSize"), F("respondentsCount")) + F("responseRate"))}${pwcFG("fgExec", "التطبيق", F("targetGroup") + F("applicationDate"))}</div>`;
+  const res = pwcFG("chart", "نتائج الأداة", svToolBlockHtml(item) + F("resultQuality") + sbBlockHtml(item));
+  const notes = pwcFG("fgNote", `ملاحظات <span class="pwc-sm" style="font-weight:500">(اختياري)</span>`, txt("tools", item.id, "notes", item.notes, "أي ملاحظة على هذي الأداة تطلع معها في التقرير", 60));
+  return `<div class="pwc-tgw">${top}${aim}${two}${res}${notes}</div>`;
+}
+/* قائمة «＋ إضافة» فيها يدوي / إدخال من نص */
+function pwcAddDdHtml(arr, lab, what, addAct, addData, txAct, txData) {
+  const open = S.ui.pwcAddDd === arr;
+  const at = (o) => Object.keys(o || {}).map((k) => `data-${k}="${esc(String(o[k]))}"`).join(" ");
+  const o = (act, data, ic, t, sm) => `<button type="button" class="pwc-dd-o" data-action="${act}" ${at(data)}><span class="pwc-fgi">${pwcIco(ic, 16)}</span><span><b>${t}</b><small>${sm}</small></span></button>`;
+  return `<div class="pwc-dd"><button type="button" class="pill-btn pill-ghost" data-action="pwc-add-dd" data-arr="${arr}">＋ ${lab} ▾</button>${open ? `<div class="pwc-dd-m">${addAct ? o(addAct, addData, "plus", "إضافة يدوي", "تعبّين حقول " + what + " بنفسك") : ""}${o(txAct || "bk-open", txData || { arr }, "list", "إدخال من نص", "تلصقين النص ويترتب تلقائي")}</div>` : ""}</div>`;
+}
 function toolFieldsOrderedHtml(schema, item, d) {
+  if (pwcToolGrouped()) return pwcToolGroupedHtml(schema, item, d);
   const POST = ["respondentsCount", "responseRate", "resultQuality"], all = (schema.fields || []).filter((f) => f && f.id !== "resultsLink");
   let pre = all.filter((f) => POST.indexOf(f.id) === -1);
   const mv = (id, afterId) => { const f = pre.find((x) => x.id === id), a = pre.findIndex((x) => x.id === afterId); if (!f || a < 0) return; pre = pre.filter((x) => x !== f); const i = pre.findIndex((x) => x.id === afterId); pre.splice(i + 1, 0, f); };
@@ -21249,7 +21286,7 @@ function svFindToolInReport(toolId) {
 
 function svAnalysisTextBlocks(an, tb) {
   return tb("أبرز نتيجة إيجابية", an.positiveResult) + tb("الرقم أو الدليل", an.positiveEvidence) + tb("تفسيرها", an.positiveInterpretation) + tb("أثرها", an.positiveImpact) +
-    tb("أبرز نتيجة تحتاج تحسين", an.improvementResult) + tb("حجم الفجوة", an.improvementGapSize) + tb("أين ظهر القصور", an.improvementWeaknessLocation) + tb("الأسباب المحتملة", an.improvementCauses) + tb("الإجراء المقترح", an.improvementAction);
+    tb("أبرز نتيجة تحتاج تحسين", an.improvementResult) + tb("حجم الفجوة", an.improvementGapSize) + tb("أين ظهر القصور", an.improvementWeaknessLocation) + tb("الأسباب المحتملة", an.improvementCauses) + tb("الإجراء المقترح", an.improvementAction) + tb("ملاحظات", an && typeof an === "object" ? ("programId" in an ? an.notes : an.genNotes) : "");
 }
 /* ---- أدوات القياس ---- */
 function toolsSectionHtml(d) {
@@ -21314,7 +21351,16 @@ function programAnalysesFormHtml(d) {
       ${fieldWrap("ما الأسباب المحتملة؟", txt(arr, id, "improvementCauses", a.improvementCauses))}
       ${fieldWrap("ما الإجراء المقترح؟", txt(arr, id, "improvementAction", a.improvementAction))}
       <div class="subhead">الخلاصة التحليلية</div>
-      ${fieldWrap("خلاصة هذا التحليل", txt(arr, id, "summary", a.summary, "خلاصة تحليلية لا تزيد على 500 حرف", 90))}`;
+      ${fieldWrap("خلاصة هذا التحليل", txt(arr, id, "summary", a.summary, "خلاصة تحليلية لا تزيد على 500 حرف", 90))}
+      ${fieldWrap("ملاحظات (اختياري)", txt(arr, id, arr ? "notes" : "genNotes", arr ? a.notes : a.genNotes, "ملاحظة على هذا التحليل تطلع معه في التقرير", 60))}`;
+  /* b675: داخل النافذة — بطاقتين جنب بعض + الخلاصة + ملاحظات */
+  const gbody = (arr, id, a) => {
+    const pos = fieldWrap("ما النتيجة؟", inp(arr, id, "positiveResult", a.positiveResult)) + fieldWrap("ما الرقم أو الدليل الذي يثبتها؟", inp(arr, id, "positiveEvidence", a.positiveEvidence)) + fieldWrap("ما تفسيرها؟", txt(arr, id, "positiveInterpretation", a.positiveInterpretation)) + fieldWrap("ما أثرها في المستفيدات أو العمل؟", txt(arr, id, "positiveImpact", a.positiveImpact));
+    const imp = fieldWrap("ما النتيجة؟", inp(arr, id, "improvementResult", a.improvementResult)) + `<div class="pwc-tg pwc-tg2">${fieldWrap("ما حجم الفجوة؟", inp(arr, id, "improvementGapSize", a.improvementGapSize))}${fieldWrap("أين ظهر القصور؟", inp(arr, id, "improvementWeaknessLocation", a.improvementWeaknessLocation))}</div>` + fieldWrap("ما الأسباب المحتملة؟", txt(arr, id, "improvementCauses", a.improvementCauses)) + fieldWrap("ما الإجراء المقترح؟", txt(arr, id, "improvementAction", a.improvementAction));
+    return `<div class="pwc-two pwc-two-an">${pwcFG("fgStar", `<span style="color:#2E8B67">أبرز نتيجة إيجابية</span>`, pos)}${pwcFG("alert", `<span style="color:#a8741f">أبرز نتيجة تحتاج تحسين</span>`, imp)}</div>`
+      + pwcFG("list", "الخلاصة التحليلية", txt(arr, id, "summary", a.summary, "خلاصة تحليلية لا تزيد على 500 حرف", 90))
+      + pwcFG("fgNote", `ملاحظات <span class="pwc-sm" style="font-weight:500">(اختياري)</span>`, txt(arr, id, arr ? "notes" : "genNotes", arr ? a.notes : a.genNotes, "ملاحظة على هذا التحليل تطلع معه في التقرير", 60));
+  };
   const head = (id, title, rm) => `<div class="repeat-item-head" style="cursor:pointer;" data-action="toggle-repeat-item" data-arr="analyses" data-id="${esc(id)}"><span class="repeat-item-title">${title}</span>${rm}</div>`;
   const items = all.map((a, i) => {
     const isOpen = all.length === 1 || a.id === openId;
@@ -21328,6 +21374,15 @@ function programAnalysesFormHtml(d) {
   }).join("");
   const mItem = (k, t, sm, dis) => `<div ${dis ? "" : `data-action="an-add" data-k="${k}"`} style="padding:10px 14px;border-bottom:1px solid #f3e6ea;${dis ? "opacity:.5" : "cursor:pointer"}"><b style="font-size:13px">${t}</b><div style="font-size:11px;color:#8a7279">${sm}</div></div>`;
   const menu = S.ui.anMenu ? `<div style="position:absolute;inset-inline-end:0;top:100%;margin-top:6px;z-index:20;min-width:240px;border:1px solid #ead9de;border-radius:12px;background:#fff;box-shadow:0 6px 18px rgba(107,35,55,.14);overflow:hidden">${mItem("general", "تحليل عام للوحدة", hasGen ? "موجود بالفعل" : "نتائج لا ترتبط ببرنامج معيّن", hasGen)}${mItem("program", "تحليل لعمل أو برنامج", "يظهر داخل بطاقة ذلك البرنامج")}</div>` : "";
+  if (pwcM || pwcG) {
+    const dd = pwcG ? pwcAddDdHtml("programAnalyses", "إضافة تحليل", "التحليل", hasGen ? "" : "an-add", { k: "general" }) : pwcAddDdHtml("programAnalyses", "إضافة تحليل", "التحليل", "pwc-an-add", {});
+    const cards = all.map((a, i) => {
+      if (a.id === "__general") return pwcFG("chart", "التحليل العام للوحدة", gbody(null, null, d), `<span style="flex:1"></span>${i === 0 ? dd : ""}<button type="button" class="icon-remove" data-action="an-general-del">${iconX(12, DANGER)}</button>`, "pwc-anc");
+      const n = list.indexOf(a) + 1, pn = a.programId ? ((progs.find((p) => key(p) === a.programId) || {}).name || "") : "";
+      return pwcFG("chart", `تحليل ${n}${pn ? " — " + esc(pn) : ""}`, gbody("programAnalyses", a.id, a), `<span style="flex:1"></span>${i === 0 ? dd : ""}${removeBtn("programAnalyses", a.id)}`, "pwc-anc");
+    }).join("");
+    return `<div class="pwc-tgw">${bkPanelHtml("programAnalyses")}${cards || pwcFG("chart", "تحليل النتائج", `<div class="pwc-sm">ما فيه تحليل ${pwcG ? "عام" : "لهذا العمل"} للحين. أضيفيه يدوي أو من نص.</div>`, `<span style="flex:1"></span>${dd}`, "pwc-anc")}</div>`;
+  }
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #ead9de;padding-bottom:8px;margin:18px 0 10px"><div class="subhead" style="margin:0;border:0;padding:0">تحليل النتائج</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="position:relative">${pwcG ? (hasGen ? "" : pillBtn("إضافة تحليل عام للوحدة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-add", data: { k: "general" } })) : pwcM ? pillBtn("إضافة تحليل لهذا العمل", { variant: "primary", icon: iconPlus(15, "#fff"), action: "pwc-an-add" }) : pillBtn("إضافة", { variant: "primary", icon: iconPlus(15, "#fff"), action: "an-menu" }) + menu}</div>${pillBtn("إدخال من نص", { variant: "ghost", icon: iconLayers(15, ROSE), action: "bk-open", data: { arr: "programAnalyses" } })}</div></div><div class="hint" style="margin:0 0 8px">أضيفي تحليلًا عامًا للوحدة، أو تحليلًا لعمل أو برنامج بعينه فيظهر داخل بطاقته في التقرير. وتحليل الاستبانة المربوطة ببرنامج يُضاف هنا تلقائيًا.</div>${bkPanelHtml("programAnalyses")}${items}`;
 }
 function cmpSecOn() { try { return SECTIONS.some((x) => x.id === "comparisons"); } catch (e) { return false; } }
@@ -23275,6 +23330,7 @@ function rptMeasureToolHtml(t) {
     const o = svTexts(t);
     if (o) h += `<div class="sv-auto-txt">${svAnalysisTextBlocks(o, textBlock)}${textBlock("الخلاصة", o.summary)}</div>`;
   } else { h += pbToolChart(t); }
+  if (String(t.notes || "").trim()) h += textBlock("ملاحظات", t.notes);
   return h;
 }
 /* ===== إحصاءات البرامج: جدول الحالية + رسم السابق/الحالي لجميع البرامج (يستبدل الإحصائيات القديمة) ===== */
@@ -28068,7 +28124,10 @@ function handleDynamicGoalAction(action, ds) {
 
 /* =============================== Report editor + misc action handlers ========= */
 function handleReportEditorAction(action, ds) {
+  if (S.ui && S.ui.pwcAddDd && action !== "pwc-add-dd") S.ui.pwcAddDd = null;
   switch (action) {
+    case "evn-open": S.ui.evnOpen = S.ui.evnOpen || {}; S.ui.evnOpen[ds.id] = true; render(); return true;
+    case "pwc-add-dd": S.ui.pwcAddDd = S.ui.pwcAddDd === ds.arr ? null : ds.arr; render(); return true;
     case "toggle-login-pw": S.ui.loginShowPw = !S.ui.loginShowPw; render(); return true;
 
     case "toggle-phase-collapse": S.phaseCollapsed = !S.phaseCollapsed; render(); return true;
@@ -28330,12 +28389,13 @@ function handleReportEditorAction(action, ds) {
       if (sec === "tools") S.ui.expandedRepeatItem.tools = null;
       render(); window.scrollTo(0, 0); return true;
     }
-    case "pwc-ma-tool": case "pwc-ma-tool-add": {
+    case "pwc-ma-tool": case "pwc-ma-tool-add": case "pwc-ma-tool-tx": {
       clearTimeout(__autoSaveTimer); __autoSaveTimer = null;
       if (!trySaveSectionWithStatus(S.sectionCompleted ? "completed" : "draft")) { render(); return true; }
       const gen = !!S.ui.pwcGenMode, fp = gen ? null : pfProgramsList().find((q) => q.id === S.ui.progFocus);
       openSection("tools"); S.ui.pwModalBack = true; S.ui.pwcGenMode = gen; S.ui.pwcFromMA = true; S.ui.expandedRepeatItem = S.ui.expandedRepeatItem || {};
-      if (action === "pwc-ma-tool-add") { const t = { ...EMPTY_ITEM_FACTORY.tools() }; if (fp) { t.relatedProgram = String(fp.name || "").trim(); t.linkKind = "work"; t.linkIds = [fp.id]; } getItemList("tools").push(t); S.ui.expandedRepeatItem.tools = t.id; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); }
+      if (action === "pwc-ma-tool-tx") { S.ui.bulk = { arr: "tools", text: "", preview: null }; }
+      else if (action === "pwc-ma-tool-add") { const t = { ...EMPTY_ITEM_FACTORY.tools() }; if (fp) { t.relatedProgram = String(fp.name || "").trim(); t.linkKind = "work"; t.linkIds = [fp.id]; } getItemList("tools").push(t); S.ui.expandedRepeatItem.tools = t.id; if (typeof autoSaveSchedule === "function") autoSaveSchedule(); }
       else S.ui.expandedRepeatItem.tools = ds.tid;
       render(); window.scrollTo(0, 0); return true;
     }
@@ -28465,7 +28525,9 @@ function handleReportEditorAction(action, ds) {
       const good = pv.rows.filter((r) => !r.errs.length).slice(0, pv.room);
       good.forEach((r) => {
         if (ds.arr === "programAnalyses" && r.item.__general) { const dd = S.sectionDraft; AN_TXT_KEYS.forEach((k) => { dd[k] = r.item[k] || ""; }); dd.generalOn = true; return; }
-        delete r.item.__general; getItemList(ds.arr).push(r.item);
+        delete r.item.__general;
+        if (S.ui.pwModalBack && S.ui.progFocus) { const fp = pfProgramsList().find((q) => q.id === S.ui.progFocus); if (fp && ds.arr === "tools") { r.item.relatedProgram = String(fp.name || "").trim(); r.item.linkKind = "work"; r.item.linkIds = [fp.id]; } if (fp && ds.arr === "programAnalyses" && !r.item.programId) r.item.programId = fp.id; }
+        getItemList(ds.arr).push(r.item);
       });
       if (good.length && typeof autoSaveSchedule === "function") autoSaveSchedule();
       const bad = pv.rows.filter((r) => r.errs.length).map((r) => r.line);
